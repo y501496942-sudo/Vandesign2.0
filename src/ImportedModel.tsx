@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import * as THREE from 'three'
-type Props = { bytes: ArrayBuffer; x: number; z: number; w: number; d: number; h: number; rotation: number; active: boolean; onSelect: () => void }
-export default function ImportedModel({ bytes, x, z, w, d, h, rotation, active, onSelect }: Props) {
+type Props = { id: string; bytes: ArrayBuffer; x: number; z: number; w: number; d: number; h: number; rotation: number; active: boolean; onSelect: () => void }
+export default function ImportedModel({ id, bytes, x, z, w, d, h, rotation, active, onSelect }: Props) {
   const [model, setModel] = useState<THREE.Group | null>(null)
   useEffect(() => {
     let alive = true
