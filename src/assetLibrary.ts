@@ -1,4 +1,5 @@
-export type StoredAsset = { id: string; name: string; bytes: ArrayBuffer; createdAt: number }
+export type AssetMetadata = { brand?: string; model?: string; weightKg?: number; realWidthMm?: number; realDepthMm?: number; realHeightMm?: number; licenseSource?: string; notes?: string }
+export type StoredAsset = { id: string; name: string; bytes: ArrayBuffer; createdAt: number; metadata?: AssetMetadata }
 const DB_NAME = 'vandesign2-assets'
 const STORE = 'models'
 function openDb(): Promise<IDBDatabase> {
