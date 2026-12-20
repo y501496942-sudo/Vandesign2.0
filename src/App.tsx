@@ -129,7 +129,7 @@ function Vehicle({ project, modules, selected, onSelect, assets, onDragStart, on
       <mesh><cylinderGeometry args={[.34, .34, .16, 32]} /><meshStandardMaterial color="#343a3b" roughness={.95} /></mesh>
       <mesh><cylinderGeometry args={[.17, .17, .17, 24]} /><meshStandardMaterial color="#a7aaa5" metalness={.65} roughness={.35} /></mesh>
     </group>))}
-    {modules.map(m => m.kind === 'imported' ? (() => { const asset = assets.find(a => a.id === m.assetId); return asset ? <ImportedModel key={m.id} bytes={asset.bytes} x={m.x} z={m.z} w={m.w} d={m.d} h={m.h} rotation={m.rotation} active={selected === m.id} onSelect={() => onSelect(m.id)} onDragStart={onDragStart} onDragMove={onDragMove} onDragEnd={onDragEnd} /> : null })() : <ModuleMesh key={m.id} item={m} active={selected === m.id} onSelect={() => onSelect(m.id)} onDragStart={onDragStart} onDragMove={onDragMove} onDragEnd={onDragEnd} />)}
+    {modules.map(m => m.kind === 'imported' ? (() => { const asset = assets.find(a => a.id === m.assetId); return asset ? <ImportedModel key={m.id} id={m.id} bytes={asset.bytes} x={m.x} z={m.z} w={m.w} d={m.d} h={m.h} rotation={m.rotation} active={selected === m.id} onSelect={() => onSelect(m.id)} onDragStart={onDragStart} onDragMove={onDragMove} onDragEnd={onDragEnd} /> : null })() : <ModuleMesh key={m.id} item={m} active={selected === m.id} onSelect={() => onSelect(m.id)} onDragStart={onDragStart} onDragMove={onDragMove} onDragEnd={onDragEnd} />)}
     <Grid position={[0, -.125, 0]} args={[16, 16]} cellSize={.5} cellThickness={.5} cellColor="#c9c4b9" sectionSize={2} sectionThickness={1} sectionColor="#a9a194" fadeDistance={18} infiniteGrid />
   </>
 }
