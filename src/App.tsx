@@ -14,7 +14,7 @@ import {
 type ModuleKind = 'bed' | 'sofa' | 'kitchen' | 'cabinet' | 'table' | 'fridge' | 'bath' | 'imported'
 type ModuleItem = { id: string; kind: ModuleKind; name: string; x: number; z: number; w: number; d: number; h: number; rotation: number; assetId?: string }
 type VehicleType = 'van' | 'box' | 'bus' | 'trailer'
-type Project = { name: string; length: number; width: number; height: number; wall: number; modules: ModuleItem[]; vehicleType?: VehicleType; wheelbase?: number; frontOverhang?: number; rearOverhang?: number; dataConfidence?: 'generic' | 'measured' | 'manufacturer' }
+type Project = { name: string; length: number; width: number; height: number; wall: number; modules: ModuleItem[]; vehicleType?: VehicleType; wheelbase?: number; frontOverhang?: number; rearOverhang?: number; dataConfidence?: 'generic' | 'measured' | 'manufacturer'; sideDoorX?: number; sideDoorWidth?: number; sideDoorHeight?: number; windowX?: number; windowWidth?: number; windowHeight?: number; showSideWindows?: boolean }
 const vehicleTemplates: Record<VehicleType, { label: string; length: number; width: number; height: number; wheelbase: number; frontOverhang: number; rearOverhang: number }> = {
   van: { label: '厢式货车 / Van', length: 5.99, width: 2.05, height: 1.95, wheelbase: 3.75, frontOverhang: 0.95, rearOverhang: 1.25 },
   box: { label: '箱式货车 / Box truck', length: 6.5, width: 2.15, height: 2.1, wheelbase: 3.8, frontOverhang: 1.05, rearOverhang: 1.65 },
@@ -30,7 +30,7 @@ const catalog: { kind: ModuleKind; name: string; detail: string; w: number; d: n
   { kind: 'fridge', name: '房车冰箱', detail: '电器 · 550 × 550', w: .55, d: .55, h: 1.05, icon: Box, color: '#a8b2b4' },
   { kind: 'bath', name: '独立卫浴', detail: '湿区 · 900 × 900', w: .9, d: .9, h: 1.85, icon: WashingMachine, color: '#aab9b6' },
 ]
-const initial: Project = { name: '未命名房车方案', length: 6, width: 2.05, height: 1.95, wall: .045, modules: [], vehicleType: 'van', wheelbase: 3.75, frontOverhang: .95, rearOverhang: 1.25, dataConfidence: 'generic' }
+const initial: Project = { name: '未命名房车方案', length: 6, width: 2.05, height: 1.95, wall: .045, modules: [], vehicleType: 'van', wheelbase: 3.75, frontOverhang: .95, rearOverhang: 1.25, dataConfidence: 'generic', sideDoorX: .12, sideDoorWidth: .82, sideDoorHeight: 1.48, windowX: -1.1, windowWidth: .95, windowHeight: .42, showSideWindows: true }
 const uid = () => Math.random().toString(36).slice(2, 10)
 const mm = (v: number) => Math.round(v * 1000)
 function ModuleMesh({ item, active, onSelect }: { item: ModuleItem; active: boolean; onSelect: () => void }) {
@@ -55,6 +55,12 @@ function ModuleMesh({ item, active, onSelect }: { item: ModuleItem; active: bool
 function Vehicle({ project, modules, selected, onSelect, assets }: { project: Project; modules: ModuleItem[]; selected: string | null; onSelect: (id: string) => void; assets: StoredAsset[] }) {
   const L = project.length, W = project.width, H = project.height, T = project.wall
   const WB = Math.min(L - .4, Math.max(.5, project.wheelbase ?? L * .56))
+  const doorX = Math.max(-L / 2 + .5, Math.min(L / 2 - .5, project.sideDoorX ?? L * .12))
+  const doorW = Math.max(.45, Math.min(project.sideDoorWidth ?? .82, L - .5))
+  const doorH = Math.max(.8, Math.min(project.sideDoorHeight ?? 1.48, H - .15))
+  const winX = Math.max(-L / 2 + .35, Math.min(L / 2 - .35, project.windowX ?? -L * .22))
+  const winW = Math.max(.3, Math.min(project.windowWidth ?? .95, L - .5))
+  const winH = Math.max(.2, Math.min(project.windowHeight ?? .42, H - .3))
   return <>
     <ambientLight intensity={1.15} />
     <directionalLight position={[5, 9, 6]} intensity={2.1} castShadow shadow-mapSize={[2048, 2048]} />
@@ -67,26 +73,26 @@ function Vehicle({ project, modules, selected, onSelect, assets }: { project: Pr
     <mesh position={[0, H, 0]}><boxGeometry args={[L, T, W]} /><meshStandardMaterial color="#d8d4ca" transparent opacity={.13} /></mesh>
     {/* Generic camper side details: illustrative door, windows and wheel-arch trims, not OEM geometry. */}
     {[-1, 1].map(side => <group key={'side-details-' + side} position={[0, 0, side * (W / 2 + .018)]}>
-      <mesh position={[L * .12, H * .49, 0]}>
-        <boxGeometry args={[.82, 1.48, .035]} />
+      <mesh position={[doorX, doorH / 2 + .08, 0]}>
+        <boxGeometry args={[doorW, doorH, .035]} />
         <meshStandardMaterial color="#d7d7d0" roughness={.72} />
       </mesh>
-      <mesh position={[L * .12, H * .77, side * .021]}>
-        <boxGeometry args={[.62, .34, .012]} />
+      <mesh position={[doorX, Math.min(H - .22, doorH * .77), side * .021]}>
+        <boxGeometry args={[doorW * .72, Math.min(.34, doorH * .24), .012]} />
         <meshStandardMaterial color="#78929a" metalness={.12} roughness={.22} />
       </mesh>
-      <mesh position={[L * .12 + .29, H * .51, side * .025]}>
+      <mesh position={[doorX + doorW * .34, doorH * .51, side * .025]}>
         <boxGeometry args={[.075, .025, .018]} />
         <meshStandardMaterial color="#777c79" metalness={.55} roughness={.3} />
       </mesh>
-      <mesh position={[-L * .22, H * .72, 0]}>
-        <boxGeometry args={[.95, .42, .035]} />
+      {project.showSideWindows !== false && <mesh position={[winX, H * .72, 0]}>
+        <boxGeometry args={[winW, winH, .035]} />
         <meshStandardMaterial color="#78929a" metalness={.12} roughness={.22} />
-      </mesh>
-      <mesh position={[L * .35, H * .72, 0]}>
-        <boxGeometry args={[.72, .42, .035]} />
+      </mesh>}
+      {project.showSideWindows !== false && <mesh position={[L * .35, H * .72, 0]}>
+        <boxGeometry args={[Math.min(.72, winW), winH, .035]} />
         <meshStandardMaterial color="#78929a" metalness={.12} roughness={.22} />
-      </mesh>
+      </mesh>}
       {[-WB / 2, WB / 2].map(x => <mesh key={'arch-' + x} position={[x, .35, side * .008]} rotation={[0, 0, 0]}>
         <torusGeometry args={[.39, .045, 8, 32, Math.PI]} />
         <meshStandardMaterial color="#565b59" roughness={.8} />
@@ -191,6 +197,14 @@ function App() {
               <option value="manufacturer">已核对原厂资料</option>
             </select>
             <div className="dimension-footnote">模板数值仅用于起步布局；未核对厂家资料前，不代表任何具体车型的真实尺寸。</div>
+          </div>
+          <div className="vehicle-profile-controls">
+            <div className="section-title"><span>02</span>车门与车窗</div>
+            <label className="toggle-field"><input type="checkbox" checked={project.showSideWindows !== false} onChange={e => update({ showSideWindows: e.target.checked })} />显示侧窗</label>
+            <div className="dimension-grid">
+              {([['侧门中心 X','sideDoorX'],['侧门宽度','sideDoorWidth'],['侧门高度','sideDoorHeight'],['车窗中心 X','windowX'],['车窗宽度','windowWidth'],['车窗高度','windowHeight']] as const).map(([label,key]) => <label key={key} className="dimension-field"><span>{label}</span><div><input type="number" step="10" value={mm(project[key] ?? 0)} onChange={e => update({ [key]: Number(e.target.value) / 1000 })} /><small>mm</small></div></label>)}
+            </div>
+            <div className="dimension-footnote">X 轴以车厢中心为 0；正数向车头，负数向车尾。两侧暂时镜像显示。</div>
           </div></section>
         <section className="property-section"><div className="section-title"><span>02</span>当前选中组件</div>{active ? <><div className="selected-name"><div className="selected-swatch" style={{ background: catalog.find(c => c.kind === active.kind)?.color || '#a9aaa2' }} /><div><b>{active.name}</b><small>{active.kind.toUpperCase()} · 自定义组件</small></div></div><div className="dimension-grid three">
           {([['长度','w'],['宽度','d'],['高度','h']] as const).map(([label,key]) => <label key={key} className="dimension-field"><span>{label}</span><div><input type="number" value={mm(active[key])} onChange={e => editActive({ [key]: Math.max(.05, Number(e.target.value) / 1000) })} /><small>mm</small></div></label>)}
