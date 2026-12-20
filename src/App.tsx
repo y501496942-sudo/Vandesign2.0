@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { Grid, OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
+import ImportedModel from './ImportedModel'
+import { decodeBuffer, encodeBuffer, listAssets, putAsset, type StoredAsset } from './assetLibrary'
 import {
   Armchair, BedDouble, Box, Check, ChevronDown, CircleHelp, Download, Eye, FilePlus2,
   Grid2X2, Layers3, LayoutDashboard, Lightbulb, Menu, MoreHorizontal, Move3D,
@@ -9,8 +11,8 @@ import {
   Upload, Utensils, WashingMachine, X
 } from 'lucide-react'
 
-type ModuleKind = 'bed' | 'sofa' | 'kitchen' | 'cabinet' | 'table' | 'fridge' | 'bath'
-type ModuleItem = { id: string; kind: ModuleKind; name: string; x: number; z: number; w: number; d: number; h: number; rotation: number }
+type ModuleKind = 'bed' | 'sofa' | 'kitchen' | 'cabinet' | 'table' | 'fridge' | 'bath' | 'imported'
+type ModuleItem = { id: string; kind: ModuleKind; name: string; x: number; z: number; w: number; d: number; h: number; rotation: number; assetId?: string }
 type Project = { name: string; length: number; width: number; height: number; wall: number; modules: ModuleItem[] }
 const catalog: { kind: ModuleKind; name: string; detail: string; w: number; d: number; h: number; icon: typeof BedDouble; color: string }[] = [
   { kind: 'bed', name: '横置双人床', detail: '睡眠区 · 1900 × 1350', w: 1.9, d: 1.35, h: .48, icon: BedDouble, color: '#c7b39a' },
@@ -43,7 +45,7 @@ function ModuleMesh({ item, active, onSelect }: { item: ModuleItem; active: bool
     {active && <mesh position={[0, .012, 0]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[Math.max(item.w, item.d) * .57, Math.max(item.w, item.d) * .61, 48]} /><meshBasicMaterial color="#c88d4d" /></mesh>}
   </group>
 }
-function Vehicle({ project, modules, selected, onSelect }: { project: Project; modules: ModuleItem[]; selected: string | null; onSelect: (id: string) => void }) {
+function Vehicle({ project, modules, selected, onSelect, assets }: { project: Project; modules: ModuleItem[]; selected: string | null; onSelect: (id: string) => void; assets: StoredAsset[] }) {
   const L = project.length, W = project.width, H = project.height, T = project.wall
   return <>
     <ambientLight intensity={1.15} />
@@ -59,7 +61,7 @@ function Vehicle({ project, modules, selected, onSelect }: { project: Project; m
       <mesh><cylinderGeometry args={[.34, .34, .16, 32]} /><meshStandardMaterial color="#343a3b" roughness={.95} /></mesh>
       <mesh><cylinderGeometry args={[.17, .17, .17, 24]} /><meshStandardMaterial color="#a7aaa5" metalness={.65} roughness={.35} /></mesh>
     </group>))}
-    {modules.map(m => <ModuleMesh key={m.id} item={m} active={selected === m.id} onSelect={() => onSelect(m.id)} />)}
+    {modules.map(m => m.kind === 'imported' ? (() => { const asset = assets.find(a => a.id === m.assetId); return asset ? <ImportedModel key={m.id} bytes={asset.bytes} x={m.x} z={m.z} w={m.w} d={m.d} h={m.h} rotation={m.rotation} active={selected === m.id} onSelect={() => onSelect(m.id)} /> : null })() : <ModuleMesh key={m.id} item={m} active={selected === m.id} onSelect={() => onSelect(m.id)} />)}
     <Grid position={[0, -.125, 0]} args={[16, 16]} cellSize={.5} cellThickness={.5} cellColor="#c9c4b9" sectionSize={2} sectionThickness={1} sectionColor="#a9a194" fadeDistance={18} infiniteGrid />
   </>
 }
@@ -68,12 +70,14 @@ function App() {
     try { const saved = localStorage.getItem('vandesign2.project'); return saved ? JSON.parse(saved) as Project : initial } catch { return initial }
   })
   const [selected, setSelected] = useState<string | null>(null)
+  const [assets, setAssets] = useState<StoredAsset[]>([])
   const [view, setView] = useState<'3d' | 'plan'>('3d')
   const [catalogOpen, setCatalogOpen] = useState(true)
   const [notice, setNotice] = useState('本地项目空间已就绪')
   const active = project.modules.find(m => m.id === selected) || null
   const update = (patch: Partial<Project>) => setProject(p => ({ ...p, ...patch }))
   useEffect(() => { localStorage.setItem('vandesign2.project', JSON.stringify(project)) }, [project])
+  useEffect(() => { listAssets().then(setAssets).catch(() => setNotice('本地模型库暂时无法读取')) }, [])
   const add = (kind: ModuleKind) => {
     const c = catalog.find(x => x.kind === kind)!
     const item: ModuleItem = { id: uid(), kind, name: c.name, x: 0, z: 0, w: c.w, d: c.d, h: c.h, rotation: 0 }
@@ -84,18 +88,21 @@ function App() {
     update({ modules: project.modules.map(m => m.id === active.id ? { ...m, ...patch } : m) })
   }
   const remove = () => { if (!active) return; update({ modules: project.modules.filter(m => m.id !== active.id) }); setSelected(null); setNotice('组件已移除') }
-  const saveFile = () => {
-    const blob = new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' })
+  const saveFile = async () => {
+    const assetFiles = assets.map(a => ({ id: a.id, name: a.name, createdAt: a.createdAt, base64: encodeBuffer(a.bytes) }))
+    const blob = new Blob([JSON.stringify({ ...project, _assetFiles: assetFiles }, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob); const a = document.createElement('a')
     a.href = url; a.download = (project.name || 'VanDesign') + '.json'; a.click(); URL.revokeObjectURL(url); setNotice('方案文件已导出')
   }
   const importFile = (file?: File) => {
     if (!file) return
     const reader = new FileReader()
-    reader.onload = () => { try { const p = JSON.parse(String(reader.result)) as Project; if (!p.length || !p.width || !Array.isArray(p.modules)) throw new Error(); setProject(p); setSelected(null); setNotice('方案导入成功') } catch { setNotice('文件格式不正确，未能导入') } }
+    reader.onload = async () => { try { const raw = JSON.parse(String(reader.result)) as Project & { _assetFiles?: { id: string; name: string; createdAt: number; base64: string }[] }; if (!raw.length || !raw.width || !Array.isArray(raw.modules)) throw new Error(); for (const item of raw._assetFiles || []) await putAsset({ id: item.id, name: item.name, createdAt: item.createdAt, bytes: decodeBuffer(item.base64) }); const { _assetFiles, ...p } = raw; setProject(p); setAssets(await listAssets()); setSelected(null); setNotice('方案和模型文件导入成功') } catch { setNotice('文件格式不正确，未能导入') } }
     reader.readAsText(file)
   }
   const planItems = useMemo(() => project.modules, [project.modules])
+  const addImported = (asset: StoredAsset) => { const item: ModuleItem = { id: uid(), kind: 'imported', assetId: asset.id, name: asset.name, x: 0, z: 0, w: 1, d: .55, h: .8, rotation: 0 }; update({ modules: [...project.modules, item] }); setSelected(item.id); setNotice(asset.name + ' 已加入方案') }
+  const uploadModel = async (file?: File) => { if (!file) return; if (!file.name.toLowerCase().endsWith('.glb')) { setNotice('目前只支持单文件 GLB 模型'); return } try { const asset: StoredAsset = { id: uid(), name: file.name.replace(/\\.glb$/i, ''), bytes: await file.arrayBuffer(), createdAt: Date.now() }; await putAsset(asset); setAssets(await listAssets()); addImported(asset); setNotice('模型已导入本地家具库') } catch { setNotice('模型导入失败，请确认文件是有效的 GLB') } }
   return <div className="studio">
     <header className="topbar">
       <div className="brand-lockup"><div className="brand-mark">V<span>.</span></div><div><div className="brand-name">VANDESIGN <span>2.0</span></div><div className="brand-sub">CAMPER SPACE STUDIO</div></div></div>
@@ -120,7 +127,7 @@ function App() {
           <div className="canvas-wrap">
             {view === '3d' ? <Canvas shadows camera={{ position: [7.8, 6.3, 7.8], fov: 42 }} onPointerMissed={() => setSelected(null)}>
               <color attach="background" args={['#eeece6']} />
-              <Vehicle project={project} modules={project.modules} selected={selected} onSelect={setSelected} />
+              <Vehicle project={project} modules={project.modules} selected={selected} onSelect={setSelected} assets={assets} />
               <OrbitControls makeDefault target={[0, .7, 0]} minDistance={3} maxDistance={18} maxPolarAngle={Math.PI * .49} />
             </Canvas> : <div className="plan-view"><div className="plan-caption">TOP VIEW · {mm(project.length)} × {mm(project.width)} MM</div><div className="plan-shell" style={{ aspectRatio: project.length / project.width }}><div className="plan-floor" />{planItems.map(m => <button key={m.id} className={'plan-module ' + (selected === m.id ? 'on' : '')} style={{ left: ((m.x + project.length / 2 - m.w / 2) / project.length * 100) + '%', top: ((m.z + project.width / 2 - m.d / 2) / project.width * 100) + '%', width: (m.w / project.length * 100) + '%', height: (m.d / project.width * 100) + '%' }} onClick={() => setSelected(m.id)}>{m.name}</button>)}</div><p>选择左侧家具组件添加到平面图，点击组件可编辑尺寸。</p></div>}
             <div className="stage-caption"><span className="view-dot" />{view === '3d' ? '透视预览' : '正交平面'} <span className="caption-sep">/</span> {mm(project.length)} × {mm(project.width)} mm</div>
@@ -134,10 +141,10 @@ function App() {
         <section className="property-section"><div className="section-title"><span>01</span>车辆基础尺寸</div><label className="field-label">项目名称</label><input className="text-field" value={project.name} onChange={e => update({ name: e.target.value })} /><div className="dimension-grid">
           {[['车厢长度','length'],['车厢宽度','width'],['内部高度','height'],['墙体厚度','wall']].map(([label,key]) => <label key={key} className="dimension-field"><span>{label}</span><div><input type="number" step="0.01" value={mm(project[key as keyof Project] as number)} onChange={e => update({ [key]: Math.max(.1, Number(e.target.value) / 1000) })} /><small>mm</small></div></label>)}
         </div><div className="dimension-footnote">尺寸变更会同步更新三维车厢外壳。</div></section>
-        <section className="property-section"><div className="section-title"><span>02</span>当前选中组件</div>{active ? <><div className="selected-name"><div className="selected-swatch" style={{ background: catalog.find(c => c.kind === active.kind)?.color }} /><div><b>{active.name}</b><small>{active.kind.toUpperCase()} · 自定义组件</small></div></div><div className="dimension-grid three">
+        <section className="property-section"><div className="section-title"><span>02</span>当前选中组件</div>{active ? <><div className="selected-name"><div className="selected-swatch" style={{ background: catalog.find(c => c.kind === active.kind)?.color || '#a9aaa2' }} /><div><b>{active.name}</b><small>{active.kind.toUpperCase()} · 自定义组件</small></div></div><div className="dimension-grid three">
           {([['长度','w'],['宽度','d'],['高度','h']] as const).map(([label,key]) => <label key={key} className="dimension-field"><span>{label}</span><div><input type="number" value={mm(active[key])} onChange={e => editActive({ [key]: Math.max(.05, Number(e.target.value) / 1000) })} /><small>mm</small></div></label>)}
         </div><div className="dimension-grid"><label className="dimension-field"><span>X 位置</span><div><input type="number" value={mm(active.x)} onChange={e => editActive({ x: Number(e.target.value) / 1000 })} /><small>mm</small></div></label><label className="dimension-field"><span>Z 位置</span><div><input type="number" value={mm(active.z)} onChange={e => editActive({ z: Number(e.target.value) / 1000 })} /><small>mm</small></div></label></div><div className="component-actions"><button onClick={() => editActive({ rotation: active.rotation + Math.PI / 2 })}><RotateCcw size={14} />旋转 90°</button><button className="delete-action" onClick={remove}><Trash2 size={14} />删除组件</button></div></> : <div className="no-selection"><Move3D size={20} /><span>在三维视图中选择一个组件<br />或从左侧目录添加组件</span></div>}</section>
-        <section className="catalog-section"><button className="catalog-heading" onClick={() => setCatalogOpen(!catalogOpen)}><span><span className="section-number">03</span>家具与设备目录</span><ChevronDown size={16} className={catalogOpen ? '' : 'collapsed'} /></button>{catalogOpen && <div className="catalog-list">{catalog.map(c => { const Icon = c.icon; return <button className="catalog-card" key={c.kind} onClick={() => add(c.kind)}><span className="catalog-icon"><Icon size={17} /></span><span className="catalog-copy"><b>{c.name}</b><small>{c.detail}</small></span><Plus size={16} className="catalog-plus" /></button> })}</div>}</section>
+        <section className="catalog-section"><button className="catalog-heading" onClick={() => setCatalogOpen(!catalogOpen)}><span><span className="section-number">03</span>家具与设备库</span><ChevronDown size={16} className={catalogOpen ? '' : 'collapsed'} /></button>{catalogOpen && <><label className="model-import-button"><Upload size={14} />导入真实 3D 商品模型（GLB）<input type="file" accept=".glb,model/gltf-binary" onChange={e => { uploadModel(e.target.files?.[0]); e.currentTarget.value = '' }} /></label><div className="catalog-help">可导入你取得授权的商品模型；内置基础组件仅用于尺寸占位。</div><div className="catalog-list">{assets.map(a => <button className="catalog-card" key={a.id} onClick={() => addImported(a)}><span className="catalog-icon"><Box size={17} /></span><span className="catalog-copy"><b>{a.name}</b><small>本地 GLB 模型 · 已导入</small></span><Plus size={16} className="catalog-plus" /></button>)}{catalog.map(c => { const Icon = c.icon; return <button className="catalog-card" key={c.kind} onClick={() => add(c.kind)}><span className="catalog-icon"><Icon size={17} /></span><span className="catalog-copy"><b>{c.name}</b><small>{c.detail} · 尺寸占位</small></span><Plus size={16} className="catalog-plus" /></button> })}</div></>}</section>
         <div className="inspector-status"><span className="status-led" />{notice}</div>
       </aside>
     </div>
