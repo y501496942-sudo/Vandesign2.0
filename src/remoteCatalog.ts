@@ -13,9 +13,21 @@ export type RemoteCatalogEntry = {
 }
 
 /**
- * Curated RV-specific model catalog.
- * Add entries only after verifying RV suitability, a working GLB URL,
- * redistribution permission, and trustworthy product/source metadata.
- * Generic household furniture must never be presented as RV furniture.
+ * Curated RV / camping equipment catalog.
+ * Entries are individually labeled: portable camping gear is not presented
+ * as built-in RV cabinetry. Only assets with verified public redistribution
+ * permission and a direct source download are listed.
  */
-export const remoteCatalog: readonly RemoteCatalogEntry[] = []
+export const remoteCatalog: readonly RemoteCatalogEntry[] = [
+  {
+    id: 'innerscene-folding-camping-kitchen',
+    name: '折叠式露营厨房台（便携设备）',
+    description: '铝合金/织物/层压板结构；折叠工作台、侧置炉具架、可拆挡风板与拉链储物箱。适合露营及房车外部/临时烹饪场景，不是固定式车内橱柜。',
+    category: 'kitchen',
+    downloadUrl: 'https://www.innerscene.com/api/library/camp-kitchen-station-camping-work-station-4dd50007/download',
+    sourceUrl: 'https://www.innerscene.com/tools/library/3d-parts/camp-kitchen-station-camping-work-station-4dd50007',
+    triangles: 15000,
+    fileSize: '1.2 MB',
+    notes: 'CC0 公共领域许可，可使用、修改和再分发。来源页面标注实物比例尺寸 1530×573×977 mm（宽×深×高），约15k三角面，PBR材质嵌入GLB。尺寸来自模型页面，不代表某品牌商品规格。下载接口及跨域访问仍需在软件中实测。'
+  }
+]
