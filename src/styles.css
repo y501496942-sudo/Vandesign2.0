@@ -96,3 +96,5 @@
 .finish-controls input[type=color],.finish-item-color input[type=color]{width:38px;height:28px;padding:2px;border:1px solid #deddd5;border-radius:5px;background:#fff;cursor:pointer}
 .finish-item-color{margin:10px 0}
 @media(max-width:760px){.finish-controls{grid-template-columns:1fr}}
+
+.finish-controls select{width:100%;max-width:150px;padding:6px 7px;border:1px solid #deddd5;border-radius:5px;background:#fff;color:#55564f;font-size:11px}
