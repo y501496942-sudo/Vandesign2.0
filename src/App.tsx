@@ -1,0 +1,147 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Canvas } from '@react-three/fiber'
+import { Grid, OrbitControls } from '@react-three/drei'
+import * as THREE from 'three'
+import {
+  Armchair, BedDouble, Box, Check, ChevronDown, CircleHelp, Download, Eye, FilePlus2,
+  Grid2X2, Layers3, LayoutDashboard, Lightbulb, Menu, MoreHorizontal, Move3D,
+  PanelTop, Plus, RotateCcw, Save, Settings2, Sofa, Sparkles, Square, Trash2,
+  Upload, Utensils, WashingMachine, X
+} from 'lucide-react'
+
+type ModuleKind = 'bed' | 'sofa' | 'kitchen' | 'cabinet' | 'table' | 'fridge' | 'bath'
+type ModuleItem = { id: string; kind: ModuleKind; name: string; x: number; z: number; w: number; d: number; h: number; rotation: number }
+type Project = { name: string; length: number; width: number; height: number; wall: number; modules: ModuleItem[] }
+const catalog: { kind: ModuleKind; name: string; detail: string; w: number; d: number; h: number; icon: typeof BedDouble; color: string }[] = [
+  { kind: 'bed', name: '横置双人床', detail: '睡眠区 · 1900 × 1350', w: 1.9, d: 1.35, h: .48, icon: BedDouble, color: '#c7b39a' },
+  { kind: 'sofa', name: '双人卡座', detail: '休息区 · 1450 × 720', w: 1.45, d: .72, h: .82, icon: Sofa, color: '#899b91' },
+  { kind: 'kitchen', name: '一体式厨房', detail: '厨房 · 1500 × 600', w: 1.5, d: .6, h: .9, icon: Utensils, color: '#aa8b6c' },
+  { kind: 'cabinet', name: '吊顶储物柜', detail: '收纳 · 1200 × 350', w: 1.2, d: .35, h: .38, icon: PanelTop, color: '#b89a75' },
+  { kind: 'table', name: '升降餐桌', detail: '多功能 · 900 × 600', w: .9, d: .6, h: .72, icon: Square, color: '#a88968' },
+  { kind: 'fridge', name: '房车冰箱', detail: '电器 · 550 × 550', w: .55, d: .55, h: 1.05, icon: Box, color: '#a8b2b4' },
+  { kind: 'bath', name: '独立卫浴', detail: '湿区 · 900 × 900', w: .9, d: .9, h: 1.85, icon: WashingMachine, color: '#aab9b6' },
+]
+const initial: Project = { name: '未命名房车方案', length: 6, width: 2.05, height: 1.95, wall: .045, modules: [] }
+const uid = () => Math.random().toString(36).slice(2, 10)
+const mm = (v: number) => Math.round(v * 1000)
+function ModuleMesh({ item, active, onSelect }: { item: ModuleItem; active: boolean; onSelect: () => void }) {
+  const entry = catalog.find(c => c.kind === item.kind)!
+  const material = active ? '#d5a66d' : entry.color
+  return <group position={[item.x, 0, item.z]} rotation={[0, item.rotation, 0]} onClick={e => { e.stopPropagation(); onSelect() }}>
+    <mesh position={[0, item.h / 2, 0]} castShadow receiveShadow>
+      <boxGeometry args={[item.w, item.h, item.d]} />
+      <meshStandardMaterial color={material} roughness={.72} />
+    </mesh>
+    {item.kind === 'bed' && <mesh position={[0, item.h + .065, 0]} castShadow><boxGeometry args={[item.w * .97, .13, item.d * .96]} /><meshStandardMaterial color="#eee8df" roughness={.9} /></mesh>}
+    {item.kind === 'sofa' && <>
+      <mesh position={[0, item.h * .78, -item.d * .42]}><boxGeometry args={[item.w, .48, .14]} /><meshStandardMaterial color="#667c73" /></mesh>
+      <mesh position={[-item.w * .44, item.h * .55, 0]}><boxGeometry args={[.13, .4, item.d]} /><meshStandardMaterial color="#667c73" /></mesh>
+      <mesh position={[item.w * .44, item.h * .55, 0]}><boxGeometry args={[.13, .4, item.d]} /><meshStandardMaterial color="#667c73" /></mesh>
+    </>}
+    {item.kind === 'kitchen' && <mesh position={[0, item.h + .025, 0]}><boxGeometry args={[item.w * 1.02, .05, item.d * 1.04]} /><meshStandardMaterial color="#e3ded3" roughness={.3} /></mesh>}
+    {item.kind === 'table' && <mesh position={[0, item.h / 2, 0]}><boxGeometry args={[.07, item.h, .07]} /><meshStandardMaterial color="#66513d" /></mesh>}
+    {active && <mesh position={[0, .012, 0]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[Math.max(item.w, item.d) * .57, Math.max(item.w, item.d) * .61, 48]} /><meshBasicMaterial color="#c88d4d" /></mesh>}
+  </group>
+}
+function Vehicle({ project, modules, selected, onSelect }: { project: Project; modules: ModuleItem[]; selected: string | null; onSelect: (id: string) => void }) {
+  const L = project.length, W = project.width, H = project.height, T = project.wall
+  return <>
+    <ambientLight intensity={1.15} />
+    <directionalLight position={[5, 9, 6]} intensity={2.1} castShadow shadow-mapSize={[2048, 2048]} />
+    <directionalLight position={[-5, 5, -4]} intensity={.65} />
+    <mesh position={[0, -.06, 0]} receiveShadow><boxGeometry args={[L + .3, .12, W + .3]} /><meshStandardMaterial color="#c8bda9" roughness={.9} /></mesh>
+    <mesh position={[0, .015, 0]} receiveShadow><boxGeometry args={[L, .07, W]} /><meshStandardMaterial color="#b69b7c" roughness={.8} /></mesh>
+    <mesh position={[0, H / 2, -W / 2]}><boxGeometry args={[L, H, T]} /><meshStandardMaterial color="#e9e7df" transparent opacity={.3} roughness={.9} /></mesh>
+    <mesh position={[-L / 2, H / 2, 0]}><boxGeometry args={[T, H, W]} /><meshStandardMaterial color="#e9e7df" transparent opacity={.3} /></mesh>
+    <mesh position={[L / 2, H / 2, 0]}><boxGeometry args={[T, H, W]} /><meshStandardMaterial color="#e9e7df" transparent opacity={.3} /></mesh>
+    <mesh position={[0, H, 0]}><boxGeometry args={[L, T, W]} /><meshStandardMaterial color="#d8d4ca" transparent opacity={.13} /></mesh>
+    {[-1, 1].map(side => [-L * .28, L * .28].map(x => <group key={side + ':' + x} position={[x, .35, side * (W / 2 + .08)]} rotation={[Math.PI / 2, 0, 0]}>
+      <mesh><cylinderGeometry args={[.34, .34, .16, 32]} /><meshStandardMaterial color="#343a3b" roughness={.95} /></mesh>
+      <mesh><cylinderGeometry args={[.17, .17, .17, 24]} /><meshStandardMaterial color="#a7aaa5" metalness={.65} roughness={.35} /></mesh>
+    </group>))}
+    {modules.map(m => <ModuleMesh key={m.id} item={m} active={selected === m.id} onSelect={() => onSelect(m.id)} />)}
+    <Grid position={[0, -.125, 0]} args={[16, 16]} cellSize={.5} cellThickness={.5} cellColor="#c9c4b9" sectionSize={2} sectionThickness={1} sectionColor="#a9a194" fadeDistance={18} infiniteGrid />
+  </>
+}
+function App() {
+  const [project, setProject] = useState<Project>(() => {
+    try { const saved = localStorage.getItem('vandesign2.project'); return saved ? JSON.parse(saved) as Project : initial } catch { return initial }
+  })
+  const [selected, setSelected] = useState<string | null>(null)
+  const [view, setView] = useState<'3d' | 'plan'>('3d')
+  const [catalogOpen, setCatalogOpen] = useState(true)
+  const [notice, setNotice] = useState('本地项目空间已就绪')
+  const active = project.modules.find(m => m.id === selected) || null
+  const update = (patch: Partial<Project>) => setProject(p => ({ ...p, ...patch }))
+  useEffect(() => { localStorage.setItem('vandesign2.project', JSON.stringify(project)) }, [project])
+  const add = (kind: ModuleKind) => {
+    const c = catalog.find(x => x.kind === kind)!
+    const item: ModuleItem = { id: uid(), kind, name: c.name, x: 0, z: 0, w: c.w, d: c.d, h: c.h, rotation: 0 }
+    update({ modules: [...project.modules, item] }); setSelected(item.id); setNotice(c.name + ' 已加入方案')
+  }
+  const editActive = (patch: Partial<ModuleItem>) => {
+    if (!active) return
+    update({ modules: project.modules.map(m => m.id === active.id ? { ...m, ...patch } : m) })
+  }
+  const remove = () => { if (!active) return; update({ modules: project.modules.filter(m => m.id !== active.id) }); setSelected(null); setNotice('组件已移除') }
+  const saveFile = () => {
+    const blob = new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob); const a = document.createElement('a')
+    a.href = url; a.download = (project.name || 'VanDesign') + '.json'; a.click(); URL.revokeObjectURL(url); setNotice('方案文件已导出')
+  }
+  const importFile = (file?: File) => {
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = () => { try { const p = JSON.parse(String(reader.result)) as Project; if (!p.length || !p.width || !Array.isArray(p.modules)) throw new Error(); setProject(p); setSelected(null); setNotice('方案导入成功') } catch { setNotice('文件格式不正确，未能导入') } }
+    reader.readAsText(file)
+  }
+  const planItems = useMemo(() => project.modules, [project.modules])
+  return <div className="studio">
+    <header className="topbar">
+      <div className="brand-lockup"><div className="brand-mark">V<span>.</span></div><div><div className="brand-name">VANDESIGN <span>2.0</span></div><div className="brand-sub">CAMPER SPACE STUDIO</div></div></div>
+      <div className="project-title"><span className="live-dot" />{project.name}<ChevronDown size={14} /></div>
+      <div className="top-actions">
+        <button className="icon-button" title="导出方案" onClick={saveFile}><Download size={16} /><span>导出</span></button>
+        <label className="icon-button upload-button" title="导入方案"><Upload size={16} /><span>导入</span><input type="file" accept="application/json,.json" onChange={e => importFile(e.target.files?.[0])} /></label>
+        <button className="save-button" onClick={() => { localStorage.setItem('vandesign2.project', JSON.stringify(project)); setNotice('已保存到此设备') }}><Save size={15} />保存方案</button>
+      </div>
+    </header>
+    <div className="workspace">
+      <aside className="left-rail">
+        <div className="rail-label">WORKSPACE</div>
+        <button className="rail-item active"><LayoutDashboard size={18} /><span>设计工作台</span></button>
+        <button className="rail-item" onClick={() => setView('plan')}><Grid2X2 size={18} /><span>平面布局</span></button>
+        <div className="rail-bottom"><button className="rail-item"><Settings2 size={18} /><span>项目设置</span></button><button className="rail-item"><CircleHelp size={18} /><span>使用帮助</span></button></div>
+      </aside>
+      <main className="main-area">
+        <div className="page-heading"><div><div className="eyebrow">DESIGN PROJECT / 001</div><h1>空间设计 <span>工作台</span></h1><p>从车辆尺寸开始，构建属于你的移动生活空间。</p></div><div className="heading-meta"><span className="status-tag"><span />本地项目</span><span className="autosave">自动保存在当前设备</span></div></div>
+        <section className="design-stage">
+          <div className="stage-toolbar"><div className="stage-tabs"><button className={view === '3d' ? 'selected' : ''} onClick={() => setView('3d')}><Move3D size={15} />三维空间</button><button className={view === 'plan' ? 'selected' : ''} onClick={() => setView('plan')}><Grid2X2 size={15} />平面布局</button></div><div className="stage-tools"><span>单位 <b>mm</b></span><button title="重置视角" onClick={() => setView('3d')}><RotateCcw size={15} /></button><button title="视图选项"><MoreHorizontal size={17} /></button></div></div>
+          <div className="canvas-wrap">
+            {view === '3d' ? <Canvas shadows camera={{ position: [7.8, 6.3, 7.8], fov: 42 }} onPointerMissed={() => setSelected(null)}>
+              <color attach="background" args={['#eeece6']} />
+              <Vehicle project={project} modules={project.modules} selected={selected} onSelect={setSelected} />
+              <OrbitControls makeDefault target={[0, .7, 0]} minDistance={3} maxDistance={18} maxPolarAngle={Math.PI * .49} />
+            </Canvas> : <div className="plan-view"><div className="plan-caption">TOP VIEW · {mm(project.length)} × {mm(project.width)} MM</div><div className="plan-shell" style={{ aspectRatio: project.length / project.width }}><div className="plan-floor" />{planItems.map(m => <button key={m.id} className={'plan-module ' + (selected === m.id ? 'on' : '')} style={{ left: ((m.x + project.length / 2 - m.w / 2) / project.length * 100) + '%', top: ((m.z + project.width / 2 - m.d / 2) / project.width * 100) + '%', width: (m.w / project.length * 100) + '%', height: (m.d / project.width * 100) + '%' }} onClick={() => setSelected(m.id)}>{m.name}</button>)}</div><p>选择左侧家具组件添加到平面图，点击组件可编辑尺寸。</p></div>}
+            <div className="stage-caption"><span className="view-dot" />{view === '3d' ? '透视预览' : '正交平面'} <span className="caption-sep">/</span> {mm(project.length)} × {mm(project.width)} mm</div>
+          </div>
+          <div className="stage-footer"><span><Eye size={14} /> {view === '3d' ? '拖动旋转 · 滚轮缩放 · 点击选择组件' : '俯视布局 · 点击组件进行编辑'}</span><span>{project.modules.length} 个设计组件</span></div>
+        </section>
+        <div className="bottom-note"><Lightbulb size={16} /><span>设计提示：先确定车厢净尺寸，再依次规划睡眠、厨房、收纳与卫浴区域。</span></div>
+      </main>
+      <aside className="inspector">
+        <div className="inspector-head"><div><div className="eyebrow">PROPERTY PANEL</div><h2>设计属性</h2></div><button className="small-icon"><MoreHorizontal size={18} /></button></div>
+        <section className="property-section"><div className="section-title"><span>01</span>车辆基础尺寸</div><label className="field-label">项目名称</label><input className="text-field" value={project.name} onChange={e => update({ name: e.target.value })} /><div className="dimension-grid">
+          {[['车厢长度','length'],['车厢宽度','width'],['内部高度','height'],['墙体厚度','wall']].map(([label,key]) => <label key={key} className="dimension-field"><span>{label}</span><div><input type="number" step="0.01" value={mm(project[key as keyof Project] as number)} onChange={e => update({ [key]: Math.max(.1, Number(e.target.value) / 1000) })} /><small>mm</small></div></label>)}
+        </div><div className="dimension-footnote">尺寸变更会同步更新三维车厢外壳。</div></section>
+        <section className="property-section"><div className="section-title"><span>02</span>当前选中组件</div>{active ? <><div className="selected-name"><div className="selected-swatch" style={{ background: catalog.find(c => c.kind === active.kind)?.color }} /><div><b>{active.name}</b><small>{active.kind.toUpperCase()} · 自定义组件</small></div></div><div className="dimension-grid three">
+          {([['长度','w'],['宽度','d'],['高度','h']] as const).map(([label,key]) => <label key={key} className="dimension-field"><span>{label}</span><div><input type="number" value={mm(active[key])} onChange={e => editActive({ [key]: Math.max(.05, Number(e.target.value) / 1000) })} /><small>mm</small></div></label>)}
+        </div><div className="dimension-grid"><label className="dimension-field"><span>X 位置</span><div><input type="number" value={mm(active.x)} onChange={e => editActive({ x: Number(e.target.value) / 1000 })} /><small>mm</small></div></label><label className="dimension-field"><span>Z 位置</span><div><input type="number" value={mm(active.z)} onChange={e => editActive({ z: Number(e.target.value) / 1000 })} /><small>mm</small></div></label></div><div className="component-actions"><button onClick={() => editActive({ rotation: active.rotation + Math.PI / 2 })}><RotateCcw size={14} />旋转 90°</button><button className="delete-action" onClick={remove}><Trash2 size={14} />删除组件</button></div></> : <div className="no-selection"><Move3D size={20} /><span>在三维视图中选择一个组件<br />或从左侧目录添加组件</span></div>}</section>
+        <section className="catalog-section"><button className="catalog-heading" onClick={() => setCatalogOpen(!catalogOpen)}><span><span className="section-number">03</span>家具与设备目录</span><ChevronDown size={16} className={catalogOpen ? '' : 'collapsed'} /></button>{catalogOpen && <div className="catalog-list">{catalog.map(c => { const Icon = c.icon; return <button className="catalog-card" key={c.kind} onClick={() => add(c.kind)}><span className="catalog-icon"><Icon size={17} /></span><span className="catalog-copy"><b>{c.name}</b><small>{c.detail}</small></span><Plus size={16} className="catalog-plus" /></button> })}</div>}</section>
+        <div className="inspector-status"><span className="status-led" />{notice}</div>
+      </aside>
+    </div>
+    <footer className="app-footer"><span>VANDESIGN 2.0 <i>·</i> EARLY ACCESS</span><span>设计数据保存在你的设备中</span><span>BUILD 0.1.0</span></footer>
+  </div>
+}
+export default App
