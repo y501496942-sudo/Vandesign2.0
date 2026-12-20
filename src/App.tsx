@@ -14,7 +14,7 @@ import {
 type ModuleKind = 'bed' | 'sofa' | 'kitchen' | 'cabinet' | 'table' | 'fridge' | 'bath' | 'imported'
 type ModuleItem = { id: string; kind: ModuleKind; name: string; x: number; z: number; w: number; d: number; h: number; elevation?: number; rotation: number; assetId?: string; color?: string }
 type VehicleType = 'van' | 'box' | 'bus' | 'trailer'
-type Project = { name: string; length: number; width: number; height: number; wall: number; modules: ModuleItem[]; vehicleType?: VehicleType; wheelbase?: number; frontOverhang?: number; rearOverhang?: number; dataConfidence?: 'generic' | 'measured' | 'manufacturer'; sideDoorX?: number; sideDoorWidth?: number; sideDoorHeight?: number; windowX?: number; windowWidth?: number; windowHeight?: number; showSideWindows?: boolean; doorSwingEnabled?: boolean; floorColor?: string; wallColor?: string; ceilingColor?: string }
+type Project = { name: string; length: number; width: number; height: number; wall: number; modules: ModuleItem[]; vehicleType?: VehicleType; wheelbase?: number; frontOverhang?: number; rearOverhang?: number; dataConfidence?: 'generic' | 'measured' | 'manufacturer'; sideDoorX?: number; sideDoorWidth?: number; sideDoorHeight?: number; windowX?: number; windowWidth?: number; windowHeight?: number; showSideWindows?: boolean; doorSwingEnabled?: boolean; floorColor?: string; wallColor?: string; ceilingColor?: string; floorFinish?: string; wallFinish?: string; ceilingFinish?: string }
 const vehicleTemplates: Record<VehicleType, { label: string; length: number; width: number; height: number; wheelbase: number; frontOverhang: number; rearOverhang: number }> = {
   van: { label: '厢式货车 / Van', length: 5.99, width: 2.05, height: 1.95, wheelbase: 3.75, frontOverhang: 0.95, rearOverhang: 1.25 },
   box: { label: '箱式货车 / Box truck', length: 6.5, width: 2.15, height: 2.1, wheelbase: 3.8, frontOverhang: 1.05, rearOverhang: 1.65 },
@@ -171,8 +171,48 @@ function ModuleMesh({ item, active, onSelect, onDragStart, onDragMove, onDragEnd
     {active && <mesh position={[0, .012, 0]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[Math.max(item.w, item.d) * .57, Math.max(item.w, item.d) * .61, 48]} /><meshBasicMaterial color="#c88d4d" /></mesh>}
   </group>
 }
+
+type FinishKind = 'plain' | 'wood' | 'stone' | 'vinyl' | 'carpet'
+function makeFinishTexture(kind: FinishKind) {
+  if (kind === 'plain') return null
+  const canvas = document.createElement('canvas')
+  canvas.width = 256; canvas.height = 256
+  const ctx = canvas.getContext('2d')!
+  const base = kind === 'wood' ? '#b99a75' : kind === 'stone' ? '#c9c5bb' : kind === 'carpet' ? '#777b76' : '#b6b1a6'
+  ctx.fillStyle = base; ctx.fillRect(0, 0, 256, 256)
+  if (kind === 'wood') {
+    for (let y = 0; y < 256; y += 64) {
+      ctx.strokeStyle = 'rgba(70,48,28,.25)'; ctx.lineWidth = 2
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y); ctx.stroke()
+      for (let x = 0; x < 256; x += 128) { ctx.beginPath(); ctx.moveTo(x + (y % 128), y); ctx.lineTo(x + (y % 128), y + 64); ctx.stroke() }
+      for (let n = 0; n < 15; n++) {
+        const yy = y + 5 + n * 3.5
+        ctx.strokeStyle = n % 2 ? 'rgba(255,245,220,.16)' : 'rgba(74,48,25,.13)'
+        ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, yy); ctx.bezierCurveTo(70, yy - 4, 160, yy + 4, 256, yy - 2); ctx.stroke()
+      }
+    }
+  } else if (kind === 'stone') {
+    ctx.strokeStyle = 'rgba(70,70,65,.12)'; ctx.lineWidth = 2
+    for (let x = 0; x <= 256; x += 128) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 256); ctx.stroke() }
+    for (let y = 0; y <= 256; y += 128) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y); ctx.stroke() }
+    for (let n = 0; n < 180; n++) { ctx.fillStyle = n % 2 ? 'rgba(255,255,255,.12)' : 'rgba(50,50,45,.07)'; ctx.fillRect((n * 73) % 256, (n * 137) % 256, 2, 2) }
+  } else if (kind === 'carpet') {
+    for (let y = 0; y < 256; y += 3) for (let x = 0; x < 256; x += 3) { ctx.fillStyle = (x + y) % 2 ? 'rgba(255,255,255,.10)' : 'rgba(20,25,20,.10)'; ctx.fillRect(x, y, 1, 1) }
+  } else {
+    for (let x = 0; x < 256; x += 8) { ctx.fillStyle = 'rgba(255,255,255,.10)'; ctx.fillRect(x, 0, 1, 256) }
+    for (let y = 0; y < 256; y += 32) { ctx.fillStyle = 'rgba(50,45,35,.06)'; ctx.fillRect(0, y, 256, 1) }
+  }
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.wrapS = THREE.RepeatWrapping; texture.wrapT = THREE.RepeatWrapping
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.repeat.set(kind === 'wood' ? 3 : 2, 2)
+  return texture
+}
 function Vehicle({ project, modules, selected, onSelect, assets, onDragStart, onDragMove, onDragEnd }: { project: Project; modules: ModuleItem[]; selected: string | null; onSelect: (id: string) => void; assets: StoredAsset[]; onDragStart: (id: string, x: number, z: number) => void; onDragMove: (id: string, x: number, z: number) => void; onDragEnd: (id: string) => void }) {
   const L = project.length, W = project.width, H = project.height, T = project.wall
+  const floorTexture = useMemo(() => makeFinishTexture((project.floorFinish || 'plain') as FinishKind), [project.floorFinish])
+  const wallTexture = useMemo(() => makeFinishTexture((project.wallFinish || 'plain') as FinishKind), [project.wallFinish])
+  const ceilingTexture = useMemo(() => makeFinishTexture((project.ceilingFinish || 'plain') as FinishKind), [project.ceilingFinish])
   const WB = Math.min(L - .4, Math.max(.5, project.wheelbase ?? L * .56))
   const doorX = Math.max(-L / 2 + .5, Math.min(L / 2 - .5, project.sideDoorX ?? L * .12))
   const doorW = Math.max(.45, Math.min(project.sideDoorWidth ?? .82, L - .5))
@@ -185,11 +225,11 @@ function Vehicle({ project, modules, selected, onSelect, assets, onDragStart, on
     <directionalLight position={[5, 9, 6]} intensity={2.1} castShadow shadow-mapSize={[2048, 2048]} />
     <directionalLight position={[-5, 5, -4]} intensity={.65} />
     <mesh position={[0, -.06, 0]} receiveShadow><boxGeometry args={[L + .3, .12, W + .3]} /><meshStandardMaterial color="#c8bda9" roughness={.9} /></mesh>
-    <mesh position={[0, .015, 0]} receiveShadow><boxGeometry args={[L, .07, W]} /><meshStandardMaterial color={project.floorColor || '#b69b7c'} roughness={.82} /></mesh>
-    <mesh position={[0, H / 2, -W / 2]}><boxGeometry args={[L, H, T]} /><meshStandardMaterial color={project.wallColor || "#e9e7df"} transparent opacity={.3} roughness={.9} /></mesh>
+    <mesh position={[0, .015, 0]} receiveShadow><boxGeometry args={[L, .07, W]} /><meshStandardMaterial color={project.floorColor || '#b69b7c'} map={floorTexture || undefined} roughness={project.floorFinish === 'vinyl' ? .38 : .82} /></mesh>
+    <mesh position={[0, H / 2, -W / 2]}><boxGeometry args={[L, H, T]} /><meshStandardMaterial color={project.wallColor || "#e9e7df"} map={wallTexture || undefined} transparent opacity={.3} roughness={.9} /></mesh>
     <mesh position={[-L / 2, H / 2, 0]}><boxGeometry args={[T, H, W]} /><meshStandardMaterial color="#e9e7df" transparent opacity={.3} /></mesh>
     <mesh position={[L / 2, H / 2, 0]}><boxGeometry args={[T, H, W]} /><meshStandardMaterial color="#e9e7df" transparent opacity={.3} /></mesh>
-    <mesh position={[0, H, 0]}><boxGeometry args={[L, T, W]} /><meshStandardMaterial color={project.ceilingColor || "#d8d4ca"} transparent opacity={.13} /></mesh>
+    <mesh position={[0, H, 0]}><boxGeometry args={[L, T, W]} /><meshStandardMaterial color={project.ceilingColor || "#d8d4ca"} map={ceilingTexture || undefined} transparent opacity={.13} /></mesh>
     {/* Generic camper side details: illustrative door, windows and wheel-arch trims, not OEM geometry. */}
     {[-1, 1].map(side => <group key={'side-details-' + side} position={[0, 0, side * (W / 2 + .018)]}>
       <mesh position={[doorX, doorH / 2 + .08, 0]}>
@@ -424,7 +464,7 @@ function App() {
             </div>
             <div className="dimension-footnote">X 轴以车厢中心为 0；正数向车头，负数向车尾。两侧暂时镜像显示。</div>
           </div></section>
-        <section className="property-section"><div className="section-title"><span>03</span>材质与配色</div><div className="finish-controls"><label><span>车厢地板颜色</span><input type="color" value={project.floorColor || "#b69b7c"} onChange={e => update({ floorColor: e.target.value })} /></label><label><span>墙面颜色</span><input type="color" value={project.wallColor || "#e9e7df"} onChange={e => update({ wallColor: e.target.value })} /></label><label><span>顶面颜色</span><input type="color" value={project.ceilingColor || "#d8d4ca"} onChange={e => update({ ceilingColor: e.target.value })} /></label></div><div className="dimension-footnote">颜色会同步到 3D 车厢和 2D 地板预览；当前为基础颜色与材质粗糙度控制，尚未加入真实纹理贴图。</div></section>
+        <section className="property-section"><div className="section-title"><span>03</span>材质与配色</div><div className="finish-controls"><label><span>车厢地板颜色</span><input type="color" value={project.floorColor || "#b69b7c"} onChange={e => update({ floorColor: e.target.value })} /></label><label><span>墙面颜色</span><input type="color" value={project.wallColor || "#e9e7df"} onChange={e => update({ wallColor: e.target.value })} /></label><label><span>顶面颜色</span><input type="color" value={project.ceilingColor || "#d8d4ca"} onChange={e => update({ ceilingColor: e.target.value })} /></label><label><span>地板纹理</span><select value={project.floorFinish || "plain"} onChange={e => update({ floorFinish: e.target.value })}><option value="plain">纯色</option><option value="wood">木纹地板</option><option value="stone">石纹瓷砖</option><option value="vinyl">细纹地胶</option><option value="carpet">地毯</option></select></label><label><span>墙面纹理</span><select value={project.wallFinish || "plain"} onChange={e => update({ wallFinish: e.target.value })}><option value="plain">纯色</option><option value="wood">木饰面</option><option value="stone">石纹饰面</option><option value="vinyl">细纹饰面</option></select></label><label><span>顶面纹理</span><select value={project.ceilingFinish || "plain"} onChange={e => update({ ceilingFinish: e.target.value })}><option value="plain">纯色</option><option value="wood">木纹顶板</option><option value="vinyl">细纹顶板</option></select></label></div><div className="dimension-footnote">纹理为软件内置程序生成的示意贴图，可与颜色组合；不是具体品牌商品贴图或施工材料色卡。</div></section>
         <section className="property-section"><div className="section-title"><span>04</span>当前选中组件</div>{active ? <><div className="selected-name"><div className="selected-swatch" style={{ background: catalog.find(c => c.kind === active.kind)?.color || '#a9aaa2' }} /><div><b>{active.name}</b><small>{active.kind.toUpperCase()} · 自定义组件</small></div></div>{active.kind === 'imported' && (() => { const asset = assets.find(a => a.id === active.assetId); const meta = asset?.metadata || {}; if (!asset) return <div className="asset-meta-note">找不到该模型文件，请重新导入 GLB。</div>; return <div className="asset-metadata"><div className="asset-metadata-title">商品与授权资料</div><label>模型名称<input value={asset.name} onChange={e => { const value = e.target.value; const next = { ...asset, name: value }; setAssets(current => current.map(a => a.id === asset.id ? next : a)); editActive({ name: value }); putAsset(next).then(() => setNotice('模型名称已保存')).catch(() => setNotice('模型名称保存失败')) }} /></label><label>品牌<input value={meta.brand || ''} placeholder="品牌名称" onChange={e => updateAssetMetadata(asset.id, { brand: e.target.value })} /></label><label>型号<input value={meta.model || ''} placeholder="商品型号 / SKU" onChange={e => updateAssetMetadata(asset.id, { model: e.target.value })} /></label><div className="asset-meta-dimensions"><label>真实宽度（mm）<input type="number" min="0" value={meta.realWidthMm ?? ''} placeholder="—" onChange={e => updateAssetMetadata(asset.id, { realWidthMm: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value)) })} /></label><label>真实深度（mm）<input type="number" min="0" value={meta.realDepthMm ?? ''} placeholder="—" onChange={e => updateAssetMetadata(asset.id, { realDepthMm: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value)) })} /></label><label>真实高度（mm）<input type="number" min="0" value={meta.realHeightMm ?? ''} placeholder="—" onChange={e => updateAssetMetadata(asset.id, { realHeightMm: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value)) })} /></label></div><label>授权 / 来源说明<input value={meta.licenseSource || ''} placeholder="许可名称或来源链接" onChange={e => updateAssetMetadata(asset.id, { licenseSource: e.target.value })} /></label><label>备注<textarea value={meta.notes || ''} placeholder="材质、安装方式、适配说明等" onChange={e => updateAssetMetadata(asset.id, { notes: e.target.value })} /></label><div className="asset-meta-note">资料由你自行填写和核实；软件不会自动验证商品参数或模型授权。</div></div> })()}{active.kind !== "imported" && <label className="finish-item-color"><span>家具表面颜色</span><input type="color" value={active.color || catalog.find(c => c.kind === active.kind)?.color || "#a9aaa2"} onChange={e => editActive({ color: e.target.value })} /></label>}
         <div className="dimension-grid three">
           {([['长度','w'],['宽度','d'],['高度','h']] as const).map(([label,key]) => <label key={key} className="dimension-field"><span>{label}</span><div><input type="number" value={mm(active[key])} onChange={e => editActive({ [key]: Math.max(.05, Number(e.target.value) / 1000) })} /><small>mm</small></div></label>)}
