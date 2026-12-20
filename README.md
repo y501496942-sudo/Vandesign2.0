@@ -28,3 +28,8 @@ GitHub Pages is deployed from the `dist` directory by the workflow in `.github/w
 - The built-in primitive components are dimension placeholders, not real retail product models.
 - Imported assets are user-supplied; verify the source's license/permission before using or sharing a model.
 - Initial imported model placement uses editable starter dimensions (1,000 × 550 × 800 mm); adjust them in the properties panel to match the manufacturer's published dimensions.
+
+
+## 车辆结构模板与尺寸参数
+
+设计属性中的车辆基础尺寸现在提供四种通用起步模板：厢式货车、箱式货车、巴士/客车、拖挂式房车。选择模板会载入一组可编辑的参考车厢尺寸、轴距和前后悬参数；轴距会同步影响 3D 预览中的车轮位置。所有模板均为通用布局参考，不对应任何具体品牌或原厂车型，不能用于道路合规或施工放样。请优先用实际车辆测量值或经核验的厂家资料覆盖模板数据，并在“尺寸数据依据”中标明来源类型。
