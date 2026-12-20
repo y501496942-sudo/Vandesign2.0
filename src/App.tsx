@@ -143,14 +143,45 @@ function App() {
   const [isDragging3D, setIsDragging3D] = useState(false)
   const [snapEnabled, setSnapEnabled] = useState(true)
   const [snapStep, setSnapStep] = useState(0.05)
+  const [alignEnabled, setAlignEnabled] = useState(true)
   const snapValue = (value: number) => snapEnabled ? Math.round(value / snapStep) * snapStep : value
+  const snapPosition = (id: string, rawX: number, rawZ: number, modules: ModuleItem[]) => {
+    let x = snapValue(rawX), z = snapValue(rawZ)
+    if (!alignEnabled) return { x, z }
+    const moving = modules.find(m => m.id === id)
+    if (!moving) return { x, z }
+    const extent = (item: ModuleItem) => ({
+      x: (Math.abs(Math.cos(item.rotation)) * item.w + Math.abs(Math.sin(item.rotation)) * item.d) / 2,
+      z: (Math.abs(Math.sin(item.rotation)) * item.w + Math.abs(Math.cos(item.rotation)) * item.d) / 2,
+    })
+    const own = extent(moving)
+    const minX = -project.length / 2 + project.wall, maxX = project.length / 2 - project.wall
+    const minZ = -project.width / 2 + project.wall, maxZ = project.width / 2 - project.wall
+    const nearest = (value: number, candidates: number[]) => {
+      const match = candidates.filter(v => Math.abs(v - value) <= 0.04).sort((a,b) => Math.abs(a-value)-Math.abs(b-value))[0]
+      return match ?? value
+    }
+    const xCandidates = [minX + own.x, maxX - own.x]
+    const zCandidates = [minZ + own.z, maxZ - own.z]
+    for (const other of modules) {
+      if (other.id === id) continue
+      const e = extent(other)
+      const left = other.x - e.x, right = other.x + e.x
+      const back = other.z - e.z, front = other.z + e.z
+      xCandidates.push(left - own.x, left + own.x, right - own.x, right + own.x)
+      zCandidates.push(back - own.z, back + own.z, front - own.z, front + own.z)
+    }
+    x = nearest(x, xCandidates)
+    z = nearest(z, zCandidates)
+    return { x, z }
+  }
   const [catalogOpen, setCatalogOpen] = useState(true)
   const [notice, setNotice] = useState('本地项目空间已就绪')
   const planShellRef = useRef<HTMLDivElement | null>(null)
   const draggingPlanItem = useRef<{ id: string; offsetX: number; offsetZ: number } | null>(null)
   const dragging3DItem = useRef<{ id: string; offsetX: number; offsetZ: number } | null>(null)
   const start3DDrag = (id: string, px: number, pz: number) => { const item = project.modules.find(m => m.id === id); if (!item) return; dragging3DItem.current = { id, offsetX: item.x - px, offsetZ: item.z - pz }; setIsDragging3D(true) }
-  const move3DDrag = (id: string, px: number, pz: number) => { const drag = dragging3DItem.current; if (!drag || drag.id !== id) return; setProject(p => ({ ...p, modules: p.modules.map(m => m.id === id ? { ...m, x: snapValue(px + drag.offsetX), z: snapValue(pz + drag.offsetZ) } : m) })) }
+  const move3DDrag = (id: string, px: number, pz: number) => { const drag = dragging3DItem.current; if (!drag || drag.id !== id) return; setProject(p => { const pos = snapPosition(id, px + drag.offsetX, pz + drag.offsetZ, p.modules); return { ...p, modules: p.modules.map(m => m.id === id ? { ...m, ...pos } : m) } }) }
   const end3DDrag = (id: string) => { if (dragging3DItem.current?.id === id) { dragging3DItem.current = null; setIsDragging3D(false) } }
   const active = project.modules.find(m => m.id === selected) || null
   const layoutIssues = useMemo(() => validateLayout(project), [project])
@@ -202,13 +233,13 @@ function App() {
       <main className="main-area">
         <div className="page-heading"><div><div className="eyebrow">DESIGN PROJECT / 001</div><h1>空间设计 <span>工作台</span></h1><p>从车辆尺寸开始，构建属于你的移动生活空间。</p></div><div className="heading-meta"><span className="status-tag"><span />本地项目</span><span className="autosave">自动保存在当前设备</span></div></div>
         <section className="design-stage">
-          <div className="stage-toolbar"><div className="stage-tabs"><button className={view === '3d' ? 'selected' : ''} onClick={() => setView('3d')}><Move3D size={15} />三维空间</button><button className={view === 'plan' ? 'selected' : ''} onClick={() => setView('plan')}><Grid2X2 size={15} />平面布局</button></div><div className="stage-tools"><label className="snap-control"><input type="checkbox" checked={snapEnabled} onChange={e => setSnapEnabled(e.target.checked)} />吸附</label><select className="snap-step" value={snapStep} onChange={e => setSnapStep(Number(e.target.value))} disabled={!snapEnabled} aria-label="吸附间距"><option value={0.01}>10 mm</option><option value={0.025}>25 mm</option><option value={0.05}>50 mm</option><option value={0.1}>100 mm</option></select><span>单位 <b>mm</b></span><button title="重置视角" onClick={() => setView('3d')}><RotateCcw size={15} /></button><button title="视图选项"><MoreHorizontal size={17} /></button></div></div>
+          <div className="stage-toolbar"><div className="stage-tabs"><button className={view === '3d' ? 'selected' : ''} onClick={() => setView('3d')}><Move3D size={15} />三维空间</button><button className={view === 'plan' ? 'selected' : ''} onClick={() => setView('plan')}><Grid2X2 size={15} />平面布局</button></div><div className="stage-tools"><label className="snap-control"><input type="checkbox" checked={snapEnabled} onChange={e => setSnapEnabled(e.target.checked)} />网格</label><label className="snap-control"><input type="checkbox" checked={alignEnabled} onChange={e => setAlignEnabled(e.target.checked)} />靠墙/边缘</label><select className="snap-step" value={snapStep} onChange={e => setSnapStep(Number(e.target.value))} disabled={!snapEnabled} aria-label="吸附间距"><option value={0.01}>10 mm</option><option value={0.025}>25 mm</option><option value={0.05}>50 mm</option><option value={0.1}>100 mm</option></select><span>单位 <b>mm</b></span><button title="重置视角" onClick={() => setView('3d')}><RotateCcw size={15} /></button><button title="视图选项"><MoreHorizontal size={17} /></button></div></div>
           <div className="canvas-wrap">
             {view === '3d' ? <Canvas shadows camera={{ position: [7.8, 6.3, 7.8], fov: 42 }} onPointerMissed={() => setSelected(null)}>
               <color attach="background" args={['#eeece6']} />
               <Vehicle project={project} modules={project.modules} selected={selected} onSelect={setSelected} assets={assets} onDragStart={start3DDrag} onDragMove={move3DDrag} onDragEnd={end3DDrag} />
               <OrbitControls enabled={!isDragging3D} makeDefault target={[0, .7, 0]} minDistance={3} maxDistance={18} maxPolarAngle={Math.PI * .49} />
-            </Canvas> : <div className="plan-view"><div className="plan-caption">TOP VIEW · {mm(project.length)} × {mm(project.width)} MM</div><div ref={planShellRef} className="plan-shell" style={{ aspectRatio: project.length / project.width }}><div className="plan-floor" />{planItems.map(m => <button key={m.id} className={'plan-module ' + (selected === m.id ? 'on' : '')} style={{ left: ((m.x + project.length / 2 - m.w / 2) / project.length * 100) + '%', top: ((m.z + project.width / 2 - m.d / 2) / project.width * 100) + '%', width: (m.w / project.length * 100) + '%', height: (m.d / project.width * 100) + '%', transform: `rotate(${m.rotation}rad)` }} onPointerDown={e => { e.preventDefault(); e.stopPropagation(); const rect = planShellRef.current?.getBoundingClientRect(); if (!rect) return; const pointerX = ((e.clientX - rect.left) / rect.width - .5) * project.length; const pointerZ = ((e.clientY - rect.top) / rect.height - .5) * project.width; draggingPlanItem.current = { id: m.id, offsetX: m.x - pointerX, offsetZ: m.z - pointerZ }; setSelected(m.id); e.currentTarget.setPointerCapture(e.pointerId) }} onPointerMove={e => { if (draggingPlanItem.current?.id !== m.id || !planShellRef.current) return; const rect = planShellRef.current.getBoundingClientRect(); const x = snapValue(((e.clientX - rect.left) / rect.width - .5) * project.length + draggingPlanItem.current.offsetX); const z = snapValue(((e.clientY - rect.top) / rect.height - .5) * project.width + draggingPlanItem.current.offsetZ); setProject(p => ({ ...p, modules: p.modules.map(item => item.id === m.id ? { ...item, x, z } : item) })) }} onPointerUp={() => { if (draggingPlanItem.current?.id === m.id) draggingPlanItem.current = null }} onPointerCancel={() => { if (draggingPlanItem.current?.id === m.id) draggingPlanItem.current = null }}>{m.name}</button>)}</div><p>按住家具可直接拖动位置；点击选中后也可在右侧输入精确坐标。</p></div>}
+            </Canvas> : <div className="plan-view"><div className="plan-caption">TOP VIEW · {mm(project.length)} × {mm(project.width)} MM</div><div ref={planShellRef} className="plan-shell" style={{ aspectRatio: project.length / project.width }}><div className="plan-floor" />{planItems.map(m => <button key={m.id} className={'plan-module ' + (selected === m.id ? 'on' : '')} style={{ left: ((m.x + project.length / 2 - m.w / 2) / project.length * 100) + '%', top: ((m.z + project.width / 2 - m.d / 2) / project.width * 100) + '%', width: (m.w / project.length * 100) + '%', height: (m.d / project.width * 100) + '%', transform: `rotate(${m.rotation}rad)` }} onPointerDown={e => { e.preventDefault(); e.stopPropagation(); const rect = planShellRef.current?.getBoundingClientRect(); if (!rect) return; const pointerX = ((e.clientX - rect.left) / rect.width - .5) * project.length; const pointerZ = ((e.clientY - rect.top) / rect.height - .5) * project.width; draggingPlanItem.current = { id: m.id, offsetX: m.x - pointerX, offsetZ: m.z - pointerZ }; setSelected(m.id); e.currentTarget.setPointerCapture(e.pointerId) }} onPointerMove={e => { if (draggingPlanItem.current?.id !== m.id || !planShellRef.current) return; const rect = planShellRef.current.getBoundingClientRect(); const rawX = ((e.clientX - rect.left) / rect.width - .5) * project.length + draggingPlanItem.current.offsetX; const rawZ = ((e.clientY - rect.top) / rect.height - .5) * project.width + draggingPlanItem.current.offsetZ; setProject(p => { const pos = snapPosition(m.id, rawX, rawZ, p.modules); return { ...p, modules: p.modules.map(item => item.id === m.id ? { ...item, ...pos } : item) } }) }} onPointerUp={() => { if (draggingPlanItem.current?.id === m.id) draggingPlanItem.current = null }} onPointerCancel={() => { if (draggingPlanItem.current?.id === m.id) draggingPlanItem.current = null }}>{m.name}</button>)}</div><p>按住家具可直接拖动位置；点击选中后也可在右侧输入精确坐标。</p></div>}
             <div className="stage-caption"><span className="view-dot" />{view === '3d' ? '透视预览' : '正交平面'} <span className="caption-sep">/</span> {mm(project.length)} × {mm(project.width)} mm</div>
           </div>
           <div className="stage-footer"><span><Eye size={14} /> {view === '3d' ? '拖动旋转 · 滚轮缩放 · 点击选择组件' : '俯视布局 · 点击组件进行编辑'}</span><span>{project.modules.length} 个设计组件</span></div>
