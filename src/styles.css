@@ -121,3 +121,15 @@
 .remote-catalog-copy small{font-size:10px;line-height:1.45;color:var(--muted,#89857c)}
 .remote-catalog-card button{flex-shrink:0;border:1px solid var(--line,#dedbd4);border-radius:7px;padding:7px 9px;background:var(--accent,#a77b4b);color:white;font-size:10px;font-weight:650}
 .remote-catalog-card button:disabled{opacity:.55;cursor:not-allowed}
+
+.help-overlay{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:18px;background:rgba(25,30,26,.48);backdrop-filter:blur(5px)}
+.help-dialog{width:min(620px,100%);max-height:min(82vh,760px);overflow:auto;border:1px solid #e4e1d8;border-radius:14px;background:#fbfaf7;box-shadow:0 24px 80px #1114;color:#303b33}
+.help-dialog-head{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;align-items:center;padding:20px 23px 16px;background:#fbfaf7;border-bottom:1px solid #e8e6de}
+.help-dialog-head h2{margin:7px 0 0;font-size:20px;font-weight:650}
+.help-dialog-body{display:grid;gap:17px;padding:19px 23px}
+.help-dialog-body section h3{margin:0 0 6px;font-size:12px;color:#596b5c}
+.help-dialog-body section p{margin:0;color:#73766d;font-size:11px;line-height:1.8}
+.help-callout{padding:12px 13px;border-radius:8px;background:#f3eee4;color:#8a6847;font-size:10px;line-height:1.7}
+.help-dialog-actions{display:flex;justify-content:flex-end;padding:0 23px 20px}
+.help-dialog-actions button{border:0;border-radius:7px;padding:10px 20px;background:#34453a;color:#fff;font-size:11px}
+@media(max-width:760px){.help-overlay{padding:10px}.help-dialog{max-height:88vh}.help-dialog-head{padding:17px}.help-dialog-body{padding:16px 17px}.help-dialog-actions{padding:0 17px 17px}}
