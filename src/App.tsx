@@ -33,6 +33,33 @@ const catalog: { kind: ModuleKind; name: string; detail: string; w: number; d: n
 const initial: Project = { name: '未命名房车方案', length: 6, width: 2.05, height: 1.95, wall: .045, modules: [], vehicleType: 'van', wheelbase: 3.75, frontOverhang: .95, rearOverhang: 1.25, dataConfidence: 'generic', sideDoorX: .12, sideDoorWidth: .82, sideDoorHeight: 1.48, windowX: -1.1, windowWidth: .95, windowHeight: .42, showSideWindows: true }
 const uid = () => Math.random().toString(36).slice(2, 10)
 const mm = (v: number) => Math.round(v * 1000)
+type LayoutIssue = { id: string; text: string; kind: 'boundary' | 'collision' }
+function footprint(item: ModuleItem) {
+  const c = Math.cos(item.rotation), s = Math.sin(item.rotation)
+  return [[-item.w/2,-item.d/2],[item.w/2,-item.d/2],[item.w/2,item.d/2],[-item.w/2,item.d/2]].map(([x,z]) => [item.x + x*c + z*s, item.z - x*s + z*c] as [number,number])
+}
+function overlaps(a: [number,number][], b: [number,number][]) {
+  for (const poly of [a,b]) for (let i=0;i<poly.length;i++) {
+    const p=poly[i], q=poly[(i+1)%poly.length], axis=[-(q[1]-p[1]),q[0]-p[0]]
+    const pa=a.map(v=>v[0]*axis[0]+v[1]*axis[1]), pb=b.map(v=>v[0]*axis[0]+v[1]*axis[1])
+    if (Math.max(...pa)<=Math.min(...pb)+.001 || Math.max(...pb)<=Math.min(...pa)+.001) return false
+  }
+  return true
+}
+function validateLayout(project: Project): LayoutIssue[] {
+  const issues: LayoutIssue[]=[]
+  const minX=-project.length/2+project.wall, maxX=project.length/2-project.wall
+  const minZ=-project.width/2+project.wall, maxZ=project.width/2-project.wall
+  const shapes=project.modules.map(item=>({item,points:footprint(item)}))
+  for (const shape of shapes) {
+    if (shape.points.some(([x,z])=>x<minX||x>maxX||z<minZ||z>maxZ))
+      issues.push({id:shape.item.id,kind:'boundary',text:shape.item.name+' 超出车厢内部边界'})
+  }
+  for (let i=0;i<shapes.length;i++) for(let j=i+1;j<shapes.length;j++) {
+    if(overlaps(shapes[i].points,shapes[j].points)) issues.push({id:shapes[i].item.id,kind:'collision',text:shapes[i].item.name+' 与 '+shapes[j].item.name+' 平面占地重叠'})
+  }
+  return issues
+}
 function ModuleMesh({ item, active, onSelect }: { item: ModuleItem; active: boolean; onSelect: () => void }) {
   const entry = catalog.find(c => c.kind === item.kind)!
   const material = active ? '#d5a66d' : entry.color
@@ -116,6 +143,7 @@ function App() {
   const [catalogOpen, setCatalogOpen] = useState(true)
   const [notice, setNotice] = useState('本地项目空间已就绪')
   const active = project.modules.find(m => m.id === selected) || null
+  const layoutIssues = useMemo(() => validateLayout(project), [project])
   const update = (patch: Partial<Project>) => setProject(p => ({ ...p, ...patch }))
   useEffect(() => { localStorage.setItem('vandesign2.project', JSON.stringify(project)) }, [project])
   useEffect(() => { listAssets().then(setAssets).catch(() => setNotice('本地模型库暂时无法读取')) }, [])
@@ -174,6 +202,12 @@ function App() {
             <div className="stage-caption"><span className="view-dot" />{view === '3d' ? '透视预览' : '正交平面'} <span className="caption-sep">/</span> {mm(project.length)} × {mm(project.width)} mm</div>
           </div>
           <div className="stage-footer"><span><Eye size={14} /> {view === '3d' ? '拖动旋转 · 滚轮缩放 · 点击选择组件' : '俯视布局 · 点击组件进行编辑'}</span><span>{project.modules.length} 个设计组件</span></div>
+          {project.modules.length > 0 && <div className={'layout-check ' + (layoutIssues.length ? 'has-issues' : 'is-clear')}>
+            <div className="layout-check-title">{layoutIssues.length ? '布局检查：发现 ' + layoutIssues.length + ' 项需要处理' : '布局检查：当前没有发现越界或平面重叠'}</div>
+            {layoutIssues.slice(0,5).map((issue,i)=><button key={issue.kind+issue.id+i} onClick={()=>setSelected(issue.id)}>{issue.kind==='boundary'?'越界':'重叠'} · {issue.text}</button>)}
+            {layoutIssues.length>5 && <small>另有 {layoutIssues.length-5} 项未显示</small>}
+            <small>按家具俯视轮廓进行初步检查；不包含门窗开启、人体通行和三维高度碰撞。</small>
+          </div>}
         </section>
         <div className="bottom-note"><Lightbulb size={16} /><span>设计提示：先确定车厢净尺寸，再依次规划睡眠、厨房、收纳与卫浴区域。</span></div>
       </main>
