@@ -1,5 +1,5 @@
 export type AssetCategory = 'bed' | 'sofa' | 'cabinet' | 'kitchen' | 'table' | 'fridge' | 'sink' | 'cooktop' | 'hood' | 'microwave' | 'bath' | 'other'
-export type AssetMetadata = { category?: AssetCategory; brand?: string; model?: string; productUrl?: string; realWidthMm?: number; realDepthMm?: number; realHeightMm?: number; licenseSource?: string; suitability?: 'rv-dedicated' | 'portable-camping' | 'general-reference'; mounting?: 'fixed-installation' | 'portable' | 'unknown'; notes?: string }
+export type AssetMetadata = { category?: AssetCategory; brand?: string; model?: string; productUrl?: string; realWidthMm?: number; realDepthMm?: number; realHeightMm?: number; licenseSource?: string; suitability?: 'rv-dedicated' | 'portable-camping' | 'general-reference'; mounting?: 'fixed-installation' | 'portable' | 'unknown'; notes?: string; modelRotationX?: number; modelRotationY?: number; modelRotationZ?: number }
 export type StoredAsset = { id: string; name: string; bytes: ArrayBuffer; createdAt: number; metadata?: AssetMetadata; assetType?: 'model' | 'texture'; mimeType?: string }
 const DB_NAME = 'vandesign2-assets'
 const STORE = 'models'
