@@ -1,0 +1,30 @@
+import { useEffect, useState } from 'react'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import * as THREE from 'three'
+type Props = { bytes: ArrayBuffer; x: number; z: number; w: number; d: number; h: number; rotation: number; active: boolean; onSelect: () => void }
+export default function ImportedModel({ bytes, x, z, w, d, h, rotation, active, onSelect }: Props) {
+  const [model, setModel] = useState<THREE.Group | null>(null)
+  useEffect(() => {
+    let alive = true
+    new GLTFLoader().parse(bytes.slice(0), '', gltf => {
+      if (!alive) return
+      const clone = gltf.scene.clone(true)
+      clone.updateMatrixWorld(true)
+      const bounds = new THREE.Box3().setFromObject(clone)
+      const size = new THREE.Vector3()
+      const center = new THREE.Vector3()
+      bounds.getSize(size); bounds.getCenter(center)
+      const safe = (v: number) => Math.max(v, 0.0001)
+      clone.position.sub(center)
+      clone.scale.set(w / safe(size.x), h / safe(size.y), d / safe(size.z))
+      const wrapper = new THREE.Group()
+      wrapper.add(clone)
+      setModel(wrapper)
+    }, () => { if (alive) setModel(null) })
+    return () => { alive = false }
+  }, [bytes, w, d, h])
+  return <group position={[x, 0, z]} rotation={[0, rotation, 0]} onClick={e => { e.stopPropagation(); onSelect() }}>
+    {model && <primitive object={model} />}
+    {active && <mesh position={[0, .012, 0]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[Math.max(w, d) * .57, Math.max(w, d) * .61, 48]} /><meshBasicMaterial color="#c88d4d" /></mesh>}
+  </group>
+}
