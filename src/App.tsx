@@ -63,7 +63,7 @@ function validateLayout(project: Project): LayoutIssue[] {
 function ModuleMesh({ item, active, onSelect, onDragStart, onDragMove, onDragEnd }: { item: ModuleItem; active: boolean; onSelect: () => void; onDragStart: (id: string, x: number, z: number) => void; onDragMove: (id: string, x: number, z: number) => void; onDragEnd: (id: string) => void }) {
   const entry = catalog.find(c => c.kind === item.kind)!
   const material = active ? '#d5a66d' : entry.color
-  return <group position={[item.x, 0, item.z]} rotation={[0, item.rotation, 0]} onPointerDown={e => { e.stopPropagation(); onSelect(); onDragStart(item.id, e.point.x, e.point.z); e.target.setPointerCapture(e.pointerId) }} onPointerMove={e => { onDragMove(item.id, e.point.x, e.point.z) }} onPointerUp={e => { onDragEnd(item.id); e.target.releasePointerCapture(e.pointerId) }} onPointerCancel={() => onDragEnd(item.id)} onClick={e => { e.stopPropagation(); onSelect() }}>
+  return <group position={[item.x, 0, item.z]} rotation={[0, item.rotation, 0]} onPointerDown={e => { e.stopPropagation(); onSelect(); onDragStart(item.id, e.point.x, e.point.z); (e.nativeEvent.target instanceof HTMLElement) && e.nativeEvent.target.setPointerCapture(e.pointerId) }} onPointerMove={e => { onDragMove(item.id, e.point.x, e.point.z) }} onPointerUp={e => { onDragEnd(item.id); (e.nativeEvent.target instanceof HTMLElement) && e.nativeEvent.target.releasePointerCapture(e.pointerId) }} onPointerCancel={() => onDragEnd(item.id)} onClick={e => { e.stopPropagation(); onSelect() }}>
     <mesh position={[0, item.h / 2, 0]} castShadow receiveShadow>
       <boxGeometry args={[item.w, item.h, item.d]} />
       <meshStandardMaterial color={material} roughness={.72} />
