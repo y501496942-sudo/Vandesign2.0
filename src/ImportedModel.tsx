@@ -52,7 +52,7 @@ export default function ImportedModel({
       // furniture module's floor instead of leaving it floating mid-box.
       clone.position.set(
         -center.x * scale,
-        -bounds.min.y * scale,
+        -h / 2 - bounds.min.y * scale,
         -center.z * scale
       )
 
