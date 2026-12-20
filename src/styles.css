@@ -41,3 +41,13 @@
 .nearest-clearance b{color:#55594f;font-weight:600}
 .nearest-clearance strong{margin-left:auto;font:10px 'DM Mono',monospace;color:#596c5a}
 .selected-warnings{margin-top:8px;padding:7px 8px;border-radius:5px;background:#f8ece6;color:#965d48;font-size:9px;line-height:1.5}
+
+
+/* Plan-view layout issue highlighting */
+.plan-module.has-boundary-issue{border:2px solid #b64f43!important;background:#f0c9c2!important;color:#74362e;box-shadow:0 0 0 2px #b64f4333;z-index:4}
+.plan-module.has-collision-issue{border:2px solid #c47a36!important;background:#f2d7b7!important;color:#754719;box-shadow:0 0 0 2px #c47a3633;z-index:3}
+.plan-module.has-boundary-issue.has-collision-issue{border:3px double #a94b3e!important;background:#edc5ad!important}
+.plan-issue-legend{display:flex;align-items:center;gap:6px;font-size:9px;color:#85867c}
+.plan-issue-legend span{width:10px;height:10px;border-radius:2px;display:inline-block;margin-left:8px}
+.plan-issue-legend .legend-boundary{background:#b64f43}
+.plan-issue-legend .legend-collision{background:#c47a36}
