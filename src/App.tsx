@@ -4,7 +4,7 @@ import { Grid, OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import ImportedModel from './ImportedModel'
 import { remoteCatalog } from './remoteCatalog'
-import { exportPlanSvg } from './exportPlan'
+import { exportPlanSvg, exportElevationSvg } from './exportPlan'
 import { decodeBuffer, encodeBuffer, listAssets, putAsset, type StoredAsset, type AssetMetadata } from './assetLibrary'
 import {
   Armchair, BedDouble, Box, Check, ChevronDown, CircleHelp, Download, Eye, FilePlus2,
@@ -409,6 +409,17 @@ function App() {
     const url = URL.createObjectURL(blob); const a = document.createElement('a')
     a.href = url; a.download = (project.name || 'VanDesign') + '.json'; a.click(); URL.revokeObjectURL(url); setNotice('方案文件已导出')
   }
+  const exportElevation = () => {
+    const svg = exportElevationSvg(project)
+    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = (project.name || 'VanDesign') + '-侧视立面.svg'
+    a.click()
+    URL.revokeObjectURL(url)
+    setNotice('侧视立面图已导出（SVG，可继续编辑）')
+  }
   const exportPlan = () => {
     const svg = exportPlanSvg(project)
     const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' })
@@ -488,7 +499,7 @@ function App() {
       <main className="main-area">
         <div className="page-heading"><div><div className="eyebrow">DESIGN PROJECT / 001</div><h1>空间设计 <span>工作台</span></h1><p>从车辆尺寸开始，构建属于你的移动生活空间。</p></div><div className="heading-meta"><span className="status-tag"><span />本地项目</span><span className="autosave">自动保存在当前设备</span></div></div>
         <section className="design-stage">
-          <div className="stage-toolbar"><div className="stage-tabs"><button className={view === '3d' ? 'selected' : ''} onClick={() => setView('3d')}><Move3D size={15} />三维空间</button><button className={view === 'plan' ? 'selected' : ''} onClick={() => setView('plan')}><Grid2X2 size={15} />平面布局</button></div><div className="stage-tools"><label className="snap-control"><input type="checkbox" checked={snapEnabled} onChange={e => setSnapEnabled(e.target.checked)} />网格</label><label className="snap-control"><input type="checkbox" checked={alignEnabled} onChange={e => setAlignEnabled(e.target.checked)} />靠墙/边缘</label><select className="snap-step" value={snapStep} onChange={e => setSnapStep(Number(e.target.value))} disabled={!snapEnabled} aria-label="吸附间距"><option value={0.01}>10 mm</option><option value={0.025}>25 mm</option><option value={0.05}>50 mm</option><option value={0.1}>100 mm</option></select><span>单位 <b>mm</b></span><button title="导出平面布局图 SVG" onClick={exportPlan}><Download size={15} /></button><button title="重置视角" onClick={() => setView('3d')}><RotateCcw size={15} /></button><button title="视图选项"><MoreHorizontal size={17} /></button></div></div>
+          <div className="stage-toolbar"><div className="stage-tabs"><button className={view === '3d' ? 'selected' : ''} onClick={() => setView('3d')}><Move3D size={15} />三维空间</button><button className={view === 'plan' ? 'selected' : ''} onClick={() => setView('plan')}><Grid2X2 size={15} />平面布局</button></div><div className="stage-tools"><label className="snap-control"><input type="checkbox" checked={snapEnabled} onChange={e => setSnapEnabled(e.target.checked)} />网格</label><label className="snap-control"><input type="checkbox" checked={alignEnabled} onChange={e => setAlignEnabled(e.target.checked)} />靠墙/边缘</label><select className="snap-step" value={snapStep} onChange={e => setSnapStep(Number(e.target.value))} disabled={!snapEnabled} aria-label="吸附间距"><option value={0.01}>10 mm</option><option value={0.025}>25 mm</option><option value={0.05}>50 mm</option><option value={0.1}>100 mm</option></select><span>单位 <b>mm</b></span><button title="导出平面布局图 SVG" onClick={exportPlan}><Download size={15} /></button><button title="导出侧视立面图 SVG" onClick={exportElevation}><Eye size={15} /></button><button title="重置视角" onClick={() => setView('3d')}><RotateCcw size={15} /></button><button title="视图选项"><MoreHorizontal size={17} /></button></div></div>
           <div className="canvas-wrap">
             {view === '3d' ? <Canvas shadows camera={{ position: [7.8, 6.3, 7.8], fov: 42 }} onPointerMissed={() => setSelected(null)}>
               <color attach="background" args={['#eeece6']} />
