@@ -102,7 +102,7 @@ function App() {
   }
   const planItems = useMemo(() => project.modules, [project.modules])
   const addImported = (asset: StoredAsset) => { const item: ModuleItem = { id: uid(), kind: 'imported', assetId: asset.id, name: asset.name, x: 0, z: 0, w: 1, d: .55, h: .8, rotation: 0 }; update({ modules: [...project.modules, item] }); setSelected(item.id); setNotice(asset.name + ' 已加入方案') }
-  const uploadModel = async (file?: File) => { if (!file) return; if (!file.name.toLowerCase().endsWith('.glb')) { setNotice('目前只支持单文件 GLB 模型'); return } try { const asset: StoredAsset = { id: uid(), name: file.name.replace(/\\.glb$/i, ''), bytes: await file.arrayBuffer(), createdAt: Date.now() }; await putAsset(asset); setAssets(await listAssets()); addImported(asset); setNotice('模型已导入本地家具库') } catch { setNotice('模型导入失败，请确认文件是有效的 GLB') } }
+  const uploadModel = async (file?: File) => { if (!file) return; if (!file.name.toLowerCase().endsWith('.glb')) { setNotice('目前只支持单文件 GLB 模型'); return } try { const asset: StoredAsset = { id: uid(), name: file.name.replace(/\.glb$/i, ''), bytes: await file.arrayBuffer(), createdAt: Date.now() }; await putAsset(asset); setAssets(await listAssets()); addImported(asset); setNotice('模型已导入本地家具库') } catch { setNotice('模型导入失败，请确认文件是有效的 GLB') } }
   return <div className="studio">
     <header className="topbar">
       <div className="brand-lockup"><div className="brand-mark">V<span>.</span></div><div><div className="brand-name">VANDESIGN <span>2.0</span></div><div className="brand-sub">CAMPER SPACE STUDIO</div></div></div>
