@@ -60,6 +60,31 @@ function validateLayout(project: Project): LayoutIssue[] {
   }
   return issues
 }
+function measureClearances(project: Project, item: ModuleItem) {
+  const extent = (m: ModuleItem) => ({
+    x: (Math.abs(Math.cos(m.rotation)) * m.w + Math.abs(Math.sin(m.rotation)) * m.d) / 2,
+    z: (Math.abs(Math.sin(m.rotation)) * m.w + Math.abs(Math.cos(m.rotation)) * m.d) / 2,
+  })
+  const e = extent(item)
+  const minX = -project.length / 2 + project.wall, maxX = project.length / 2 - project.wall
+  const minZ = -project.width / 2 + project.wall, maxZ = project.width / 2 - project.wall
+  let nearest: { name: string; distance: number } | null = null
+  for (const other of project.modules) {
+    if (other.id === item.id) continue
+    const o = extent(other)
+    const dx = Math.max(0, Math.abs(item.x - other.x) - e.x - o.x)
+    const dz = Math.max(0, Math.abs(item.z - other.z) - e.z - o.z)
+    const distance = Math.hypot(dx, dz)
+    if (!nearest || distance < nearest.distance) nearest = { name: other.name, distance }
+  }
+  return {
+    rear: item.x - e.x - minX,
+    front: maxX - (item.x + e.x),
+    left: item.z - e.z - minZ,
+    right: maxZ - (item.z + e.z),
+    nearest,
+  }
+}
 function ModuleMesh({ item, active, onSelect, onDragStart, onDragMove, onDragEnd }: { item: ModuleItem; active: boolean; onSelect: () => void; onDragStart: (id: string, x: number, z: number) => void; onDragMove: (id: string, x: number, z: number) => void; onDragEnd: (id: string) => void }) {
   const entry = catalog.find(c => c.kind === item.kind)!
   const material = active ? '#d5a66d' : entry.color
@@ -185,6 +210,8 @@ function App() {
   const end3DDrag = (id: string) => { if (dragging3DItem.current?.id === id) { dragging3DItem.current = null; setIsDragging3D(false) } }
   const active = project.modules.find(m => m.id === selected) || null
   const layoutIssues = useMemo(() => validateLayout(project), [project])
+  const activeMeasurements = active ? measureClearances(project, active) : null
+  const activeIssues = active ? layoutIssues.filter(issue => issue.id === active.id) : []
   const update = (patch: Partial<Project>) => setProject(p => ({ ...p, ...patch }))
   useEffect(() => { localStorage.setItem('vandesign2.project', JSON.stringify(project)) }, [project])
   useEffect(() => { listAssets().then(setAssets).catch(() => setNotice('本地模型库暂时无法读取')) }, [])
@@ -283,7 +310,7 @@ function App() {
           </div></section>
         <section className="property-section"><div className="section-title"><span>02</span>当前选中组件</div>{active ? <><div className="selected-name"><div className="selected-swatch" style={{ background: catalog.find(c => c.kind === active.kind)?.color || '#a9aaa2' }} /><div><b>{active.name}</b><small>{active.kind.toUpperCase()} · 自定义组件</small></div></div><div className="dimension-grid three">
           {([['长度','w'],['宽度','d'],['高度','h']] as const).map(([label,key]) => <label key={key} className="dimension-field"><span>{label}</span><div><input type="number" value={mm(active[key])} onChange={e => editActive({ [key]: Math.max(.05, Number(e.target.value) / 1000) })} /><small>mm</small></div></label>)}
-        </div><div className="dimension-grid"><label className="dimension-field"><span>X 位置</span><div><input type="number" value={mm(active.x)} onChange={e => editActive({ x: Number(e.target.value) / 1000 })} /><small>mm</small></div></label><label className="dimension-field"><span>Z 位置</span><div><input type="number" value={mm(active.z)} onChange={e => editActive({ z: Number(e.target.value) / 1000 })} /><small>mm</small></div></label></div><div className="component-actions"><button onClick={() => editActive({ rotation: active.rotation + Math.PI / 2 })}><RotateCcw size={14} />旋转 90°</button><button className="delete-action" onClick={remove}><Trash2 size={14} />删除组件</button></div></> : <div className="no-selection"><Move3D size={20} /><span>在三维视图中选择一个组件<br />或从左侧目录添加组件</span></div>}</section>
+        </div><div className="dimension-grid"><label className="dimension-field"><span>X 位置</span><div><input type="number" value={mm(active.x)} onChange={e => editActive({ x: Number(e.target.value) / 1000 })} /><small>mm</small></div></label><label className="dimension-field"><span>Z 位置</span><div><input type="number" value={mm(active.z)} onChange={e => editActive({ z: Number(e.target.value) / 1000 })} /><small>mm</small></div></label></div><div className="clearance-panel"><div className="clearance-heading">空间间距测量 <small>单位 mm · 俯视包围盒估算</small></div><div className="clearance-grid">{([['车尾侧墙',activeMeasurements?.rear],['车头侧墙',activeMeasurements?.front],['左侧墙',activeMeasurements?.left],['右侧墙',activeMeasurements?.right]] as const).map(([label,value])=><div className="clearance-cell" key={label}><span>{label}</span><b className={value !== undefined && value < 0 ? 'clearance-negative' : ''}>{value === undefined ? '—' : mm(value)}</b></div>)}</div><div className="nearest-clearance">{activeMeasurements?.nearest ? <>最近家具：<b>{activeMeasurements.nearest.name}</b><strong>{mm(activeMeasurements.nearest.distance)} mm</strong></> : '尚无其他家具可测量间距'}</div>{activeIssues.length > 0 && <div className="selected-warnings">{activeIssues.map((issue,i)=><div key={issue.kind+i}>{issue.kind === 'boundary' ? '越界提醒' : '碰撞提醒'}：{issue.text}</div>)}</div>}</div><div className="component-actions"><button onClick={() => editActive({ rotation: active.rotation + Math.PI / 2 })}><RotateCcw size={14} />旋转 90°</button><button className="delete-action" onClick={remove}><Trash2 size={14} />删除组件</button></div></> : <div className="no-selection"><Move3D size={20} /><span>在三维视图中选择一个组件<br />或从左侧目录添加组件</span></div>}</section>
         <section className="catalog-section"><button className="catalog-heading" onClick={() => setCatalogOpen(!catalogOpen)}><span><span className="section-number">03</span>家具与设备库</span><ChevronDown size={16} className={catalogOpen ? '' : 'collapsed'} /></button>{catalogOpen && <><label className="model-import-button"><Upload size={14} />导入真实 3D 商品模型（GLB）<input type="file" accept=".glb,model/gltf-binary" onChange={e => { uploadModel(e.target.files?.[0]); e.currentTarget.value = '' }} /></label><div className="catalog-help">可导入你取得授权的商品模型；内置基础组件仅用于尺寸占位。</div><div className="catalog-list">{assets.map(a => <button className="catalog-card" key={a.id} onClick={() => addImported(a)}><span className="catalog-icon"><Box size={17} /></span><span className="catalog-copy"><b>{a.name}</b><small>本地 GLB 模型 · 已导入</small></span><Plus size={16} className="catalog-plus" /></button>)}{catalog.map(c => { const Icon = c.icon; return <button className="catalog-card" key={c.kind} onClick={() => add(c.kind)}><span className="catalog-icon"><Icon size={17} /></span><span className="catalog-copy"><b>{c.name}</b><small>{c.detail} · 尺寸占位</small></span><Plus size={16} className="catalog-plus" /></button> })}</div></>}</section>
         <div className="inspector-status"><span className="status-led" />{notice}</div>
       </aside>
