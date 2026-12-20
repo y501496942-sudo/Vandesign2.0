@@ -51,3 +51,12 @@
 .plan-issue-legend span{width:10px;height:10px;border-radius:2px;display:inline-block;margin-left:8px}
 .plan-issue-legend .legend-boundary{background:#b64f43}
 .plan-issue-legend .legend-collision{background:#c47a36}
+
+.gap-adjust{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:7px;margin-top:10px;padding-top:9px;border-top:1px solid #e6e3da}
+.gap-adjust label{display:block;color:#85867c;font-size:9px}
+.gap-adjust label>span{display:block;margin-bottom:5px}
+.gap-adjust label>div{display:flex;align-items:center;border:1px solid #e5e4dc;background:#fff;border-radius:5px;padding-right:7px}
+.gap-adjust input{width:100%;min-width:0;border:0;background:transparent;padding:7px;font-size:10px;color:#44473f;outline:none}
+.gap-adjust label small{font:8px 'DM Mono',monospace;color:#99998f}
+.gap-adjust button{border:0;border-radius:5px;background:#34453a;color:#fff;padding:8px 11px;font-size:9px;white-space:nowrap}
+.gap-adjust>small{grid-column:1/-1;color:#9a998f;font-size:8px;line-height:1.4}
