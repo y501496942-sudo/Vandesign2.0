@@ -65,6 +65,33 @@ function Vehicle({ project, modules, selected, onSelect, assets }: { project: Pr
     <mesh position={[-L / 2, H / 2, 0]}><boxGeometry args={[T, H, W]} /><meshStandardMaterial color="#e9e7df" transparent opacity={.3} /></mesh>
     <mesh position={[L / 2, H / 2, 0]}><boxGeometry args={[T, H, W]} /><meshStandardMaterial color="#e9e7df" transparent opacity={.3} /></mesh>
     <mesh position={[0, H, 0]}><boxGeometry args={[L, T, W]} /><meshStandardMaterial color="#d8d4ca" transparent opacity={.13} /></mesh>
+    {/* Generic camper side details: illustrative door, windows and wheel-arch trims, not OEM geometry. */}
+    {[-1, 1].map(side => <group key={'side-details-' + side} position={[0, 0, side * (W / 2 + .018)]}>
+      <mesh position={[L * .12, H * .49, 0]}>
+        <boxGeometry args={[.82, 1.48, .035]} />
+        <meshStandardMaterial color="#d7d7d0" roughness={.72} />
+      </mesh>
+      <mesh position={[L * .12, H * .77, side * .021]}>
+        <boxGeometry args={[.62, .34, .012]} />
+        <meshStandardMaterial color="#78929a" metalness={.12} roughness={.22} />
+      </mesh>
+      <mesh position={[L * .12 + .29, H * .51, side * .025]}>
+        <boxGeometry args={[.075, .025, .018]} />
+        <meshStandardMaterial color="#777c79" metalness={.55} roughness={.3} />
+      </mesh>
+      <mesh position={[-L * .22, H * .72, 0]}>
+        <boxGeometry args={[.95, .42, .035]} />
+        <meshStandardMaterial color="#78929a" metalness={.12} roughness={.22} />
+      </mesh>
+      <mesh position={[L * .35, H * .72, 0]}>
+        <boxGeometry args={[.72, .42, .035]} />
+        <meshStandardMaterial color="#78929a" metalness={.12} roughness={.22} />
+      </mesh>
+      {[-WB / 2, WB / 2].map(x => <mesh key={'arch-' + x} position={[x, .35, side * .008]} rotation={[0, 0, 0]}>
+        <torusGeometry args={[.39, .045, 8, 32, Math.PI]} />
+        <meshStandardMaterial color="#565b59" roughness={.8} />
+      </mesh>)}
+    </group>)}
     {[-1, 1].map(side => [-WB / 2, WB / 2].map(x => <group key={side + ':' + x} position={[x, .35, side * (W / 2 + .08)]} rotation={[Math.PI / 2, 0, 0]}>
       <mesh><cylinderGeometry args={[.34, .34, .16, 32]} /><meshStandardMaterial color="#343a3b" roughness={.95} /></mesh>
       <mesh><cylinderGeometry args={[.17, .17, .17, 24]} /><meshStandardMaterial color="#a7aaa5" metalness={.65} roughness={.35} /></mesh>
