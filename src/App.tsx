@@ -13,7 +13,14 @@ import {
 
 type ModuleKind = 'bed' | 'sofa' | 'kitchen' | 'cabinet' | 'table' | 'fridge' | 'bath' | 'imported'
 type ModuleItem = { id: string; kind: ModuleKind; name: string; x: number; z: number; w: number; d: number; h: number; rotation: number; assetId?: string }
-type Project = { name: string; length: number; width: number; height: number; wall: number; modules: ModuleItem[] }
+type VehicleType = 'van' | 'box' | 'bus' | 'trailer'
+type Project = { name: string; length: number; width: number; height: number; wall: number; modules: ModuleItem[]; vehicleType?: VehicleType; wheelbase?: number; frontOverhang?: number; rearOverhang?: number; dataConfidence?: 'generic' | 'measured' | 'manufacturer' }
+const vehicleTemplates: Record<VehicleType, { label: string; length: number; width: number; height: number; wheelbase: number; frontOverhang: number; rearOverhang: number }> = {
+  van: { label: '厢式货车 / Van', length: 5.99, width: 2.05, height: 1.95, wheelbase: 3.75, frontOverhang: 0.95, rearOverhang: 1.25 },
+  box: { label: '箱式货车 / Box truck', length: 6.5, width: 2.15, height: 2.1, wheelbase: 3.8, frontOverhang: 1.05, rearOverhang: 1.65 },
+  bus: { label: '巴士 / 客车', length: 7, width: 2.25, height: 2, wheelbase: 4.2, frontOverhang: 1.35, rearOverhang: 1.45 },
+  trailer: { label: '拖挂式房车 / Trailer', length: 6.5, width: 2.3, height: 2, wheelbase: 4.2, frontOverhang: 1.1, rearOverhang: 1.2 },
+}
 const catalog: { kind: ModuleKind; name: string; detail: string; w: number; d: number; h: number; icon: typeof BedDouble; color: string }[] = [
   { kind: 'bed', name: '横置双人床', detail: '睡眠区 · 1900 × 1350', w: 1.9, d: 1.35, h: .48, icon: BedDouble, color: '#c7b39a' },
   { kind: 'sofa', name: '双人卡座', detail: '休息区 · 1450 × 720', w: 1.45, d: .72, h: .82, icon: Sofa, color: '#899b91' },
@@ -23,7 +30,7 @@ const catalog: { kind: ModuleKind; name: string; detail: string; w: number; d: n
   { kind: 'fridge', name: '房车冰箱', detail: '电器 · 550 × 550', w: .55, d: .55, h: 1.05, icon: Box, color: '#a8b2b4' },
   { kind: 'bath', name: '独立卫浴', detail: '湿区 · 900 × 900', w: .9, d: .9, h: 1.85, icon: WashingMachine, color: '#aab9b6' },
 ]
-const initial: Project = { name: '未命名房车方案', length: 6, width: 2.05, height: 1.95, wall: .045, modules: [] }
+const initial: Project = { name: '未命名房车方案', length: 6, width: 2.05, height: 1.95, wall: .045, modules: [], vehicleType: 'van', wheelbase: 3.75, frontOverhang: .95, rearOverhang: 1.25, dataConfidence: 'generic' }
 const uid = () => Math.random().toString(36).slice(2, 10)
 const mm = (v: number) => Math.round(v * 1000)
 function ModuleMesh({ item, active, onSelect }: { item: ModuleItem; active: boolean; onSelect: () => void }) {
@@ -47,6 +54,7 @@ function ModuleMesh({ item, active, onSelect }: { item: ModuleItem; active: bool
 }
 function Vehicle({ project, modules, selected, onSelect, assets }: { project: Project; modules: ModuleItem[]; selected: string | null; onSelect: (id: string) => void; assets: StoredAsset[] }) {
   const L = project.length, W = project.width, H = project.height, T = project.wall
+  const WB = Math.min(L - .4, Math.max(.5, project.wheelbase ?? L * .56))
   return <>
     <ambientLight intensity={1.15} />
     <directionalLight position={[5, 9, 6]} intensity={2.1} castShadow shadow-mapSize={[2048, 2048]} />
@@ -57,7 +65,7 @@ function Vehicle({ project, modules, selected, onSelect, assets }: { project: Pr
     <mesh position={[-L / 2, H / 2, 0]}><boxGeometry args={[T, H, W]} /><meshStandardMaterial color="#e9e7df" transparent opacity={.3} /></mesh>
     <mesh position={[L / 2, H / 2, 0]}><boxGeometry args={[T, H, W]} /><meshStandardMaterial color="#e9e7df" transparent opacity={.3} /></mesh>
     <mesh position={[0, H, 0]}><boxGeometry args={[L, T, W]} /><meshStandardMaterial color="#d8d4ca" transparent opacity={.13} /></mesh>
-    {[-1, 1].map(side => [-L * .28, L * .28].map(x => <group key={side + ':' + x} position={[x, .35, side * (W / 2 + .08)]} rotation={[Math.PI / 2, 0, 0]}>
+    {[-1, 1].map(side => [-WB / 2, WB / 2].map(x => <group key={side + ':' + x} position={[x, .35, side * (W / 2 + .08)]} rotation={[Math.PI / 2, 0, 0]}>
       <mesh><cylinderGeometry args={[.34, .34, .16, 32]} /><meshStandardMaterial color="#343a3b" roughness={.95} /></mesh>
       <mesh><cylinderGeometry args={[.17, .17, .17, 24]} /><meshStandardMaterial color="#a7aaa5" metalness={.65} roughness={.35} /></mesh>
     </group>))}
@@ -140,7 +148,23 @@ function App() {
         <div className="inspector-head"><div><div className="eyebrow">PROPERTY PANEL</div><h2>设计属性</h2></div><button className="small-icon"><MoreHorizontal size={18} /></button></div>
         <section className="property-section"><div className="section-title"><span>01</span>车辆基础尺寸</div><label className="field-label">项目名称</label><input className="text-field" value={project.name} onChange={e => update({ name: e.target.value })} /><div className="dimension-grid">
           {[['车厢长度','length'],['车厢宽度','width'],['内部高度','height'],['墙体厚度','wall']].map(([label,key]) => <label key={key} className="dimension-field"><span>{label}</span><div><input type="number" step="0.01" value={mm(project[key as keyof Project] as number)} onChange={e => update({ [key]: Math.max(.1, Number(e.target.value) / 1000) })} /><small>mm</small></div></label>)}
-        </div><div className="dimension-footnote">尺寸变更会同步更新三维车厢外壳。</div></section>
+        </div><div className="dimension-footnote">尺寸变更会同步更新三维车厢外壳。</div>
+          <div className="vehicle-profile-controls">
+            <label className="field-label">车辆结构模板</label>
+            <select className="text-field" value={project.vehicleType || 'van'} onChange={e => { const type = e.target.value as VehicleType; const p = vehicleTemplates[type]; update({ vehicleType: type, length: p.length, width: p.width, height: p.height, wheelbase: p.wheelbase, frontOverhang: p.frontOverhang, rearOverhang: p.rearOverhang, dataConfidence: 'generic' }) }}>
+              {Object.entries(vehicleTemplates).map(([key, p]) => <option key={key} value={key}>{p.label}</option>)}
+            </select>
+            <div className="dimension-grid three">
+              {([['轴距','wheelbase'],['前悬参考','frontOverhang'],['后悬参考','rearOverhang']] as const).map(([label,key]) => <label key={key} className="dimension-field"><span>{label}</span><div><input type="number" step="10" value={mm(project[key] ?? 0)} onChange={e => update({ [key]: Math.max(.1, Number(e.target.value) / 1000) })} /><small>mm</small></div></label>)}
+            </div>
+            <label className="field-label confidence-label">尺寸数据依据</label>
+            <select className="text-field" value={project.dataConfidence || 'generic'} onChange={e => update({ dataConfidence: e.target.value as Project['dataConfidence'] })}>
+              <option value="generic">通用参考模板（非原厂数据）</option>
+              <option value="measured">用户实测数据</option>
+              <option value="manufacturer">已核对原厂资料</option>
+            </select>
+            <div className="dimension-footnote">模板数值仅用于起步布局；未核对厂家资料前，不代表任何具体车型的真实尺寸。</div>
+          </div></section>
         <section className="property-section"><div className="section-title"><span>02</span>当前选中组件</div>{active ? <><div className="selected-name"><div className="selected-swatch" style={{ background: catalog.find(c => c.kind === active.kind)?.color || '#a9aaa2' }} /><div><b>{active.name}</b><small>{active.kind.toUpperCase()} · 自定义组件</small></div></div><div className="dimension-grid three">
           {([['长度','w'],['宽度','d'],['高度','h']] as const).map(([label,key]) => <label key={key} className="dimension-field"><span>{label}</span><div><input type="number" value={mm(active[key])} onChange={e => editActive({ [key]: Math.max(.05, Number(e.target.value) / 1000) })} /><small>mm</small></div></label>)}
         </div><div className="dimension-grid"><label className="dimension-field"><span>X 位置</span><div><input type="number" value={mm(active.x)} onChange={e => editActive({ x: Number(e.target.value) / 1000 })} /><small>mm</small></div></label><label className="dimension-field"><span>Z 位置</span><div><input type="number" value={mm(active.z)} onChange={e => editActive({ z: Number(e.target.value) / 1000 })} /><small>mm</small></div></label></div><div className="component-actions"><button onClick={() => editActive({ rotation: active.rotation + Math.PI / 2 })}><RotateCcw size={14} />旋转 90°</button><button className="delete-action" onClick={remove}><Trash2 size={14} />删除组件</button></div></> : <div className="no-selection"><Move3D size={20} /><span>在三维视图中选择一个组件<br />或从左侧目录添加组件</span></div>}</section>
