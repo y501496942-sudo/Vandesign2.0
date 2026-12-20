@@ -79,3 +79,12 @@
 .elevation-preset>span{display:block;color:#8b8c82;font-size:9px;margin-bottom:6px}
 .elevation-preset select{width:100%;border:1px solid #e5e4dc;border-radius:5px;background:#f6f5f0;padding:8px 9px;color:#44473f;font-size:10px;outline:none}
 .elevation-preset select:focus{border-color:#b89a75}
+
+.asset-metadata{margin:12px 0;padding:12px;border:1px solid #e5e2d9;border-radius:7px;background:#f8f7f2;display:grid;gap:9px}
+.asset-metadata-title{font-size:10px;font-weight:700;color:#55594f}
+.asset-metadata>label,.asset-meta-dimensions label{display:grid;gap:5px;font-size:9px;color:#85867c}
+.asset-metadata input,.asset-metadata textarea{width:100%;min-width:0;border:1px solid #e5e4dc;border-radius:5px;background:#fff;padding:8px;color:#44473f;font:10px inherit;outline:none}
+.asset-metadata textarea{min-height:58px;resize:vertical}
+.asset-metadata input:focus,.asset-metadata textarea:focus{border-color:#b89a75}
+.asset-meta-dimensions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.asset-meta-note{font-size:8px;line-height:1.5;color:#99998f}
