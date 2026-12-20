@@ -1,4 +1,4 @@
-export type AssetMetadata = { brand?: string; model?: string; weightKg?: number; realWidthMm?: number; realDepthMm?: number; realHeightMm?: number; licenseSource?: string; notes?: string }
+export type AssetMetadata = { brand?: string; model?: string; realWidthMm?: number; realDepthMm?: number; realHeightMm?: number; licenseSource?: string; notes?: string }
 export type StoredAsset = { id: string; name: string; bytes: ArrayBuffer; createdAt: number; metadata?: AssetMetadata }
 const DB_NAME = 'vandesign2-assets'
 const STORE = 'models'
