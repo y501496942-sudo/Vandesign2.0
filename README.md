@@ -20,3 +20,11 @@ npm run build
 ```
 
 GitHub Pages is deployed from the `dist` directory by the workflow in `.github/workflows/deploy.yml`.
+
+## Real model library (first import milestone)
+- Import single-file binary glTF (`.glb`) models from product/model sources you are authorized to use.
+- Imported model files are stored in this browser's IndexedDB and can be placed into the 3D layout.
+- The project JSON export embeds imported GLB files so a backup can restore both the layout and its imported models.
+- The built-in primitive components are dimension placeholders, not real retail product models.
+- Imported assets are user-supplied; verify the source's license/permission before using or sharing a model.
+- Initial imported model placement uses editable starter dimensions (1,000 × 550 × 800 mm); adjust them in the properties panel to match the manufacturer's published dimensions.
