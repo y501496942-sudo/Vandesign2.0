@@ -12,6 +12,8 @@ export type RemoteCatalogEntry = {
   realWidthMm?: number
   realDepthMm?: number
   realHeightMm?: number
+  suitability: 'rv-dedicated' | 'portable-camping' | 'general-reference'
+  mounting: 'fixed-installation' | 'portable' | 'unknown'
   notes: string
 }
 
@@ -34,6 +36,8 @@ export const remoteCatalog: readonly RemoteCatalogEntry[] = [
     realWidthMm: 1530,
     realDepthMm: 573,
     realHeightMm: 977,
+    suitability: 'portable-camping',
+    mounting: 'portable',
     notes: 'CC0 公共领域许可，可使用、修改和再分发。来源页面标注实物比例尺寸 1530×573×977 mm（宽×深×高），约15k三角面，PBR材质嵌入GLB。尺寸来自模型页面，不代表某品牌商品规格。下载接口及跨域访问仍需在软件中实测。'
   }
 ]
