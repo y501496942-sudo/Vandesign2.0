@@ -39,5 +39,21 @@ export const remoteCatalog: readonly RemoteCatalogEntry[] = [
     suitability: 'portable-camping',
     mounting: 'portable',
     notes: 'CC0 公共领域许可，可使用、修改和再分发。来源页面标注实物比例尺寸 1530×573×977 mm（宽×深×高），约15k三角面，PBR材质嵌入GLB。尺寸来自模型页面，不代表某品牌商品规格。下载接口及跨域访问仍需在软件中实测。'
+  },
+  {
+    id: 'innerscene-camp-85-folding-table',
+    name: 'CAMP 85 折叠露营桌（便携设备）',
+    description: '拉丝铝合金桌架与石墨色桌面，轻便折叠式露营桌。可用于房车驻车时的临时餐桌/户外桌面，不是车内固定安装家具。',
+    category: 'table',
+    downloadUrl: 'https://www.innerscene.com/api/library/camp-85-folding-camping-table-0769aa5a/download',
+    sourceUrl: 'https://www.innerscene.com/tools/library/3d-parts/camp-85-folding-camping-table-0769aa5a',
+    triangles: 14000,
+    fileSize: '1.7 MB',
+    realWidthMm: 860,
+    realDepthMm: 560,
+    realHeightMm: 710,
+    suitability: 'portable-camping',
+    mounting: 'portable',
+    notes: 'CC0 公共领域许可，可使用、修改和再分发。来源页面标注实物比例尺寸 860×560×710 mm（宽×深×高），约14k三角面，铝合金/石墨色材质。它是便携露营桌，不作为固定式房车升降桌或车内家具的替代。'
   }
 ]
