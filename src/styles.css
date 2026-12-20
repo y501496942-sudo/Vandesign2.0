@@ -70,3 +70,7 @@
 /* Side-window clearance diagnostics */
 .plan-module.has-window-issue{outline:2px dashed #a66b9a;outline-offset:2px;background:#ead8e7!important;color:#68445f;z-index:5}
 .plan-issue-legend .legend-opening{background:#a66b9a}
+
+
+/* Estimated circulation gap overlay in plan view */
+.plan-shell{isolation:isolate}.walkway-overlay{position:absolute;z-index:1;pointer-events:none;background:rgba(73,139,145,.22);border:1px dashed rgba(49,112,119,.85);transform-origin:center center;box-sizing:border-box}.plan-issue-legend .legend-walkway{background:rgba(73,139,145,.65);border:1px dashed #317077}
