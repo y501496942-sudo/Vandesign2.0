@@ -14,7 +14,7 @@ import {
 type ModuleKind = 'bed' | 'sofa' | 'kitchen' | 'cabinet' | 'table' | 'fridge' | 'bath' | 'imported'
 type ModuleItem = { id: string; kind: ModuleKind; name: string; x: number; z: number; w: number; d: number; h: number; rotation: number; assetId?: string }
 type VehicleType = 'van' | 'box' | 'bus' | 'trailer'
-type Project = { name: string; length: number; width: number; height: number; wall: number; modules: ModuleItem[]; vehicleType?: VehicleType; wheelbase?: number; frontOverhang?: number; rearOverhang?: number; dataConfidence?: 'generic' | 'measured' | 'manufacturer'; sideDoorX?: number; sideDoorWidth?: number; sideDoorHeight?: number; windowX?: number; windowWidth?: number; windowHeight?: number; showSideWindows?: boolean }
+type Project = { name: string; length: number; width: number; height: number; wall: number; modules: ModuleItem[]; vehicleType?: VehicleType; wheelbase?: number; frontOverhang?: number; rearOverhang?: number; dataConfidence?: 'generic' | 'measured' | 'manufacturer'; sideDoorX?: number; sideDoorWidth?: number; sideDoorHeight?: number; windowX?: number; windowWidth?: number; windowHeight?: number; showSideWindows?: boolean; doorSwingEnabled?: boolean }
 const vehicleTemplates: Record<VehicleType, { label: string; length: number; width: number; height: number; wheelbase: number; frontOverhang: number; rearOverhang: number }> = {
   van: { label: '厢式货车 / Van', length: 5.99, width: 2.05, height: 1.95, wheelbase: 3.75, frontOverhang: 0.95, rearOverhang: 1.25 },
   box: { label: '箱式货车 / Box truck', length: 6.5, width: 2.15, height: 2.1, wheelbase: 3.8, frontOverhang: 1.05, rearOverhang: 1.65 },
