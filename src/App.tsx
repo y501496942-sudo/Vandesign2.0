@@ -12,7 +12,7 @@ import {
 } from 'lucide-react'
 
 type ModuleKind = 'bed' | 'sofa' | 'kitchen' | 'cabinet' | 'table' | 'fridge' | 'bath' | 'imported'
-type ModuleItem = { id: string; kind: ModuleKind; name: string; x: number; z: number; w: number; d: number; h: number; rotation: number; assetId?: string }
+type ModuleItem = { id: string; kind: ModuleKind; name: string; x: number; z: number; w: number; d: number; h: number; elevation?: number; rotation: number; assetId?: string }
 type VehicleType = 'van' | 'box' | 'bus' | 'trailer'
 type Project = { name: string; length: number; width: number; height: number; wall: number; modules: ModuleItem[]; vehicleType?: VehicleType; wheelbase?: number; frontOverhang?: number; rearOverhang?: number; dataConfidence?: 'generic' | 'measured' | 'manufacturer'; sideDoorX?: number; sideDoorWidth?: number; sideDoorHeight?: number; windowX?: number; windowWidth?: number; windowHeight?: number; showSideWindows?: boolean; doorSwingEnabled?: boolean }
 const vehicleTemplates: Record<VehicleType, { label: string; length: number; width: number; height: number; wheelbase: number; frontOverhang: number; rearOverhang: number }> = {
@@ -33,7 +33,7 @@ const catalog: { kind: ModuleKind; name: string; detail: string; w: number; d: n
 const initial: Project = { name: '未命名房车方案', length: 6, width: 2.05, height: 1.95, wall: .045, modules: [], vehicleType: 'van', wheelbase: 3.75, frontOverhang: .95, rearOverhang: 1.25, dataConfidence: 'generic', sideDoorX: .12, sideDoorWidth: .82, sideDoorHeight: 1.48, windowX: -1.1, windowWidth: .95, windowHeight: .42, showSideWindows: true }
 const uid = () => Math.random().toString(36).slice(2, 10)
 const mm = (v: number) => Math.round(v * 1000)
-type LayoutIssue = { id: string; relatedId?: string; text: string; kind: 'boundary' | 'collision' | 'door-swing' | 'window-block' }
+type LayoutIssue = { id: string; relatedId?: string; text: string; kind: 'boundary' | 'collision' | 'volume-collision' | 'height-boundary' | 'door-swing' | 'window-block' }
 function footprint(item: ModuleItem) {
   const c = Math.cos(item.rotation), s = Math.sin(item.rotation)
   return [[-item.w/2,-item.d/2],[item.w/2,-item.d/2],[item.w/2,item.d/2],[-item.w/2,item.d/2]].map(([x,z]) => [item.x + x*c + z*s, item.z - x*s + z*c] as [number,number])
@@ -79,7 +79,7 @@ function findWindowObstructions(project: Project): LayoutIssue[] {
   const winW=project.windowWidth??.95, winH=project.windowHeight??.42
   const bottom=project.height*.72-winH/2, top=project.height*.72+winH/2
   for(const item of project.modules) {
-    if(item.h<=bottom || top<=0) continue
+    if((item.elevation ?? 0) + item.h <= bottom || top <= (item.elevation ?? 0)) continue
     const poly=footprint(item)
     const nearLeft=poly.some(([,z])=>z<=-project.width/2+project.wall+.12)
     const nearRight=poly.some(([,z])=>z>=project.width/2-project.wall-.12)
@@ -96,6 +96,9 @@ function validateLayout(project: Project): LayoutIssue[] {
   for (const shape of shapes) {
     if (shape.points.some(([x,z])=>x<minX||x>maxX||z<minZ||z>maxZ))
       issues.push({id:shape.item.id,kind:'boundary',text:shape.item.name+' 超出车厢内部边界'})
+    const base = shape.item.elevation ?? 0
+    if (base < -0.001 || base + shape.item.h > project.height + 0.001)
+      issues.push({id:shape.item.id,kind:'height-boundary',text:shape.item.name+' 超出车厢内部高度范围'})
   }
   issues.push(...findWindowObstructions(project))
   if (project.doorSwingEnabled !== false) for (const side of [-1,1]) {
@@ -103,7 +106,12 @@ function validateLayout(project: Project): LayoutIssue[] {
     for(const shape of shapes) if(overlaps(swing,shape.points)) issues.push({id:shape.item.id,kind:'door-swing',text:shape.item.name+' 进入侧门假设开启扫掠区'})
   }
   for (let i=0;i<shapes.length;i++) for(let j=i+1;j<shapes.length;j++) {
-    if(overlaps(shapes[i].points,shapes[j].points)) issues.push({id:shapes[i].item.id,relatedId:shapes[j].item.id,kind:'collision',text:shapes[i].item.name+' 与 '+shapes[j].item.name+' 平面占地重叠'})
+    if(overlaps(shapes[i].points,shapes[j].points)) {
+      issues.push({id:shapes[i].item.id,relatedId:shapes[j].item.id,kind:'collision',text:shapes[i].item.name+' 与 '+shapes[j].item.name+' 平面占地重叠'})
+      const aBase = shapes[i].item.elevation ?? 0, bBase = shapes[j].item.elevation ?? 0
+      const verticalOverlap = aBase < bBase + shapes[j].item.h - 0.001 && bBase < aBase + shapes[i].item.h - 0.001
+      if(verticalOverlap) issues.push({id:shapes[i].item.id,relatedId:shapes[j].item.id,kind:'volume-collision',text:shapes[i].item.name+' 与 '+shapes[j].item.name+' 三维空间发生重叠'})
+    }
   }
   return issues
 }
@@ -135,7 +143,7 @@ function measureClearances(project: Project, item: ModuleItem) {
 function ModuleMesh({ item, active, onSelect, onDragStart, onDragMove, onDragEnd }: { item: ModuleItem; active: boolean; onSelect: () => void; onDragStart: (id: string, x: number, z: number) => void; onDragMove: (id: string, x: number, z: number) => void; onDragEnd: (id: string) => void }) {
   const entry = catalog.find(c => c.kind === item.kind)!
   const material = active ? '#d5a66d' : entry.color
-  return <group position={[item.x, 0, item.z]} rotation={[0, item.rotation, 0]} onPointerDown={e => { e.stopPropagation(); onSelect(); onDragStart(item.id, e.point.x, e.point.z); (e.nativeEvent.target instanceof HTMLElement) && e.nativeEvent.target.setPointerCapture(e.pointerId) }} onPointerMove={e => { onDragMove(item.id, e.point.x, e.point.z) }} onPointerUp={e => { onDragEnd(item.id); (e.nativeEvent.target instanceof HTMLElement) && e.nativeEvent.target.releasePointerCapture(e.pointerId) }} onPointerCancel={() => onDragEnd(item.id)} onClick={e => { e.stopPropagation(); onSelect() }}>
+  return <group position={[item.x, item.elevation ?? 0, item.z]} rotation={[0, item.rotation, 0]} onPointerDown={e => { e.stopPropagation(); onSelect(); onDragStart(item.id, e.point.x, e.point.z); (e.nativeEvent.target instanceof HTMLElement) && e.nativeEvent.target.setPointerCapture(e.pointerId) }} onPointerMove={e => { onDragMove(item.id, e.point.x, e.point.z) }} onPointerUp={e => { onDragEnd(item.id); (e.nativeEvent.target instanceof HTMLElement) && e.nativeEvent.target.releasePointerCapture(e.pointerId) }} onPointerCancel={() => onDragEnd(item.id)} onClick={e => { e.stopPropagation(); onSelect() }}>
     <mesh position={[0, item.h / 2, 0]} castShadow receiveShadow>
       <boxGeometry args={[item.w, item.h, item.d]} />
       <meshStandardMaterial color={material} roughness={.72} />
@@ -201,7 +209,7 @@ function Vehicle({ project, modules, selected, onSelect, assets, onDragStart, on
       <mesh><cylinderGeometry args={[.34, .34, .16, 32]} /><meshStandardMaterial color="#343a3b" roughness={.95} /></mesh>
       <mesh><cylinderGeometry args={[.17, .17, .17, 24]} /><meshStandardMaterial color="#a7aaa5" metalness={.65} roughness={.35} /></mesh>
     </group>))}
-    {modules.map(m => m.kind === 'imported' ? (() => { const asset = assets.find(a => a.id === m.assetId); return asset ? <ImportedModel key={m.id} id={m.id} bytes={asset.bytes} x={m.x} z={m.z} w={m.w} d={m.d} h={m.h} rotation={m.rotation} active={selected === m.id} onSelect={() => onSelect(m.id)} onDragStart={onDragStart} onDragMove={onDragMove} onDragEnd={onDragEnd} /> : null })() : <ModuleMesh key={m.id} item={m} active={selected === m.id} onSelect={() => onSelect(m.id)} onDragStart={onDragStart} onDragMove={onDragMove} onDragEnd={onDragEnd} />)}
+    {modules.map(m => m.kind === 'imported' ? (() => { const asset = assets.find(a => a.id === m.assetId); return asset ? <ImportedModel key={m.id} id={m.id} bytes={asset.bytes} x={m.x} z={m.z} w={m.w} d={m.d} h={m.h} elevation={m.elevation ?? 0} rotation={m.rotation} active={selected === m.id} onSelect={() => onSelect(m.id)} onDragStart={onDragStart} onDragMove={onDragMove} onDragEnd={onDragEnd} /> : null })() : <ModuleMesh key={m.id} item={m} active={selected === m.id} onSelect={() => onSelect(m.id)} onDragStart={onDragStart} onDragMove={onDragMove} onDragEnd={onDragEnd} />)}
     <Grid position={[0, -.125, 0]} args={[16, 16]} cellSize={.5} cellThickness={.5} cellColor="#c9c4b9" sectionSize={2} sectionThickness={1} sectionColor="#a9a194" fadeDistance={18} infiniteGrid />
   </>
 }
@@ -268,7 +276,7 @@ function App() {
   useEffect(() => { listAssets().then(setAssets).catch(() => setNotice('本地模型库暂时无法读取')) }, [])
   const add = (kind: ModuleKind) => {
     const c = catalog.find(x => x.kind === kind)!
-    const item: ModuleItem = { id: uid(), kind, name: c.name, x: 0, z: 0, w: c.w, d: c.d, h: c.h, rotation: 0 }
+    const item: ModuleItem = { id: uid(), kind, name: c.name, x: 0, z: 0, w: c.w, d: c.d, h: c.h, elevation: 0, rotation: 0 }
     update({ modules: [...project.modules, item] }); setSelected(item.id); setNotice(c.name + ' 已加入方案')
   }
   const editActive = (patch: Partial<ModuleItem>) => {
@@ -322,7 +330,7 @@ function App() {
     reader.readAsText(file)
   }
   const planItems = useMemo(() => project.modules, [project.modules])
-  const addImported = (asset: StoredAsset) => { const item: ModuleItem = { id: uid(), kind: 'imported', assetId: asset.id, name: asset.name, x: 0, z: 0, w: 1, d: .55, h: .8, rotation: 0 }; update({ modules: [...project.modules, item] }); setSelected(item.id); setNotice(asset.name + ' 已加入方案') }
+  const addImported = (asset: StoredAsset) => { const item: ModuleItem = { id: uid(), kind: 'imported', assetId: asset.id, name: asset.name, x: 0, z: 0, w: 1, d: .55, h: .8, elevation: 0, rotation: 0 }; update({ modules: [...project.modules, item] }); setSelected(item.id); setNotice(asset.name + ' 已加入方案') }
   const uploadModel = async (file?: File) => { if (!file) return; if (!file.name.toLowerCase().endsWith('.glb')) { setNotice('目前只支持单文件 GLB 模型'); return } try { const asset: StoredAsset = { id: uid(), name: file.name.replace(/\.glb$/i, ''), bytes: await file.arrayBuffer(), createdAt: Date.now() }; await putAsset(asset); setAssets(await listAssets()); addImported(asset); setNotice('模型已导入本地家具库') } catch { setNotice('模型导入失败，请确认文件是有效的 GLB') } }
   return <div className="studio">
     <header className="topbar">
@@ -356,9 +364,9 @@ function App() {
           <div className="stage-footer"><span><Eye size={14} /> {view === '3d' ? '拖动旋转 · 滚轮缩放 · 点击选择组件' : '俯视布局 · 点击组件进行编辑'}</span><span>{project.modules.length} 个设计组件</span></div>
           {project.modules.length > 0 && <div className={'layout-check ' + (layoutIssues.length ? 'has-issues' : 'is-clear')}>
             <div className="layout-check-title">{layoutIssues.length ? '布局检查：发现 ' + layoutIssues.length + ' 项需要处理' : '布局检查：当前没有发现越界或平面重叠'}</div>
-            {layoutIssues.slice(0,5).map((issue,i)=><button key={issue.kind+issue.id+i} onClick={()=>setSelected(issue.id)}>{issue.kind==='boundary'?'越界':issue.kind==='door-swing'?'门扇空间':issue.kind==='window-block'?'侧窗遮挡':'重叠'} · {issue.text}</button>)}
+            {layoutIssues.slice(0,5).map((issue,i)=><button key={issue.kind+issue.id+i} onClick={()=>setSelected(issue.id)}>{issue.kind==='boundary'?'平面越界':issue.kind==='height-boundary'?'高度越界':issue.kind==='door-swing'?'门扇空间':issue.kind==='window-block'?'侧窗遮挡':issue.kind==='volume-collision'?'三维碰撞':'平面重叠'} · {issue.text}</button>)}
             {layoutIssues.length>5 && <small>另有 {layoutIssues.length-5} 项未显示</small>}
-            <small>检查包含俯视占地、假设侧门开启扫掠区和侧窗高度/墙边遮挡风险；需按实车门窗结构与窗台高度复核。通道宽度仅测量近似平行且投影重叠的家具间隙，不替代人体动线模拟。</small>
+            <small>检查包含平面占地、家具高度范围、三维体积重叠、假设侧门开启区和侧窗遮挡估算；通用模型仍需按实车尺寸复核。通道宽度不替代人体动线模拟。</small>
           </div>}
         </section>
         <div className="bottom-note"><Lightbulb size={16} /><span>设计提示：先确定车厢净尺寸，再依次规划睡眠、厨房、收纳与卫浴区域。</span></div>
@@ -396,7 +404,7 @@ function App() {
           </div></section>
         <section className="property-section"><div className="section-title"><span>02</span>当前选中组件</div>{active ? <><div className="selected-name"><div className="selected-swatch" style={{ background: catalog.find(c => c.kind === active.kind)?.color || '#a9aaa2' }} /><div><b>{active.name}</b><small>{active.kind.toUpperCase()} · 自定义组件</small></div></div><div className="dimension-grid three">
           {([['长度','w'],['宽度','d'],['高度','h']] as const).map(([label,key]) => <label key={key} className="dimension-field"><span>{label}</span><div><input type="number" value={mm(active[key])} onChange={e => editActive({ [key]: Math.max(.05, Number(e.target.value) / 1000) })} /><small>mm</small></div></label>)}
-        </div><div className="dimension-grid"><label className="dimension-field"><span>X 位置</span><div><input type="number" value={mm(active.x)} onChange={e => editActive({ x: Number(e.target.value) / 1000 })} /><small>mm</small></div></label><label className="dimension-field"><span>Z 位置</span><div><input type="number" value={mm(active.z)} onChange={e => editActive({ z: Number(e.target.value) / 1000 })} /><small>mm</small></div></label></div><div className="clearance-panel"><div className="clearance-heading">空间间距测量 <small>单位 mm · 俯视包围盒估算</small></div><div className="clearance-grid">{([['车尾侧墙',activeMeasurements?.rear],['车头侧墙',activeMeasurements?.front],['左侧墙',activeMeasurements?.left],['右侧墙',activeMeasurements?.right]] as const).map(([label,value])=><div className="clearance-cell" key={label}><span>{label}</span><b className={value !== undefined && value < 0 ? 'clearance-negative' : ''}>{value === undefined ? '—' : mm(value)}</b></div>)}</div><div className="nearest-clearance">{activeMeasurements?.nearest ? <>最近家具：<b>{activeMeasurements.nearest.name}</b><strong>{mm(activeMeasurements.nearest.distance)} mm</strong></> : '尚无其他家具可测量间距'}</div>{activeMeasurements?.nearest && <div className="gap-adjust"><label><span>目标间距</span><div><input type="number" min="0" max="5000" step="10" value={targetGap} onChange={e => setTargetGap(e.target.value)} /><small>mm</small></div></label><button onClick={applyTargetGap}>应用间距</button><small>沿当前最近家具方向移动；若会导致越界则不执行。</small></div>}{activeIssues.length > 0 && <div className="selected-warnings">{activeIssues.map((issue,i)=><div key={issue.kind+i}>{issue.kind === 'boundary' ? '越界提醒' : issue.kind === 'door-swing' ? '门扇提醒' : issue.kind === 'window-block' ? '侧窗提醒' : '碰撞提醒'}：{issue.text}</div>)}</div>}</div><div className="component-actions"><button onClick={() => editActive({ rotation: active.rotation + Math.PI / 2 })}><RotateCcw size={14} />旋转 90°</button><button className="delete-action" onClick={remove}><Trash2 size={14} />删除组件</button></div></> : <div className="no-selection"><Move3D size={20} /><span>在三维视图中选择一个组件<br />或从左侧目录添加组件</span></div>}</section>
+        </div><div className="dimension-grid three"><label className="dimension-field"><span>离地高度</span><div><input type="number" min="0" value={mm(active.elevation ?? 0)} onChange={e => editActive({ elevation: Math.max(0, Number(e.target.value) / 1000) })} /><small>mm</small></div></label><label className="dimension-field"><span>顶部高度</span><div><input type="number" value={mm((active.elevation ?? 0) + active.h)} readOnly /><small>mm</small></div></label></div><div className="dimension-footnote">离地高度从车厢地板基准面起算；吊柜等高位家具请在此设置实际安装高度。</div><div className="dimension-grid"><label className="dimension-field"><span>X 位置</span><div><input type="number" value={mm(active.x)} onChange={e => editActive({ x: Number(e.target.value) / 1000 })} /><small>mm</small></div></label><label className="dimension-field"><span>Z 位置</span><div><input type="number" value={mm(active.z)} onChange={e => editActive({ z: Number(e.target.value) / 1000 })} /><small>mm</small></div></label></div><div className="clearance-panel"><div className="clearance-heading">空间间距测量 <small>单位 mm · 俯视包围盒估算</small></div><div className="clearance-grid">{([['车尾侧墙',activeMeasurements?.rear],['车头侧墙',activeMeasurements?.front],['左侧墙',activeMeasurements?.left],['右侧墙',activeMeasurements?.right]] as const).map(([label,value])=><div className="clearance-cell" key={label}><span>{label}</span><b className={value !== undefined && value < 0 ? 'clearance-negative' : ''}>{value === undefined ? '—' : mm(value)}</b></div>)}</div><div className="nearest-clearance">{activeMeasurements?.nearest ? <>最近家具：<b>{activeMeasurements.nearest.name}</b><strong>{mm(activeMeasurements.nearest.distance)} mm</strong></> : '尚无其他家具可测量间距'}</div>{activeMeasurements?.nearest && <div className="gap-adjust"><label><span>目标间距</span><div><input type="number" min="0" max="5000" step="10" value={targetGap} onChange={e => setTargetGap(e.target.value)} /><small>mm</small></div></label><button onClick={applyTargetGap}>应用间距</button><small>沿当前最近家具方向移动；若会导致越界则不执行。</small></div>}{activeIssues.length > 0 && <div className="selected-warnings">{activeIssues.map((issue,i)=><div key={issue.kind+i}>{issue.kind === 'boundary' ? '平面越界' : issue.kind === 'height-boundary' ? '高度越界' : issue.kind === 'door-swing' ? '门扇提醒' : issue.kind === 'window-block' ? '侧窗提醒' : issue.kind === 'volume-collision' ? '三维碰撞' : '平面重叠'}：{issue.text}</div>)}</div>}</div><div className="component-actions"><button onClick={() => editActive({ rotation: active.rotation + Math.PI / 2 })}><RotateCcw size={14} />旋转 90°</button><button className="delete-action" onClick={remove}><Trash2 size={14} />删除组件</button></div></> : <div className="no-selection"><Move3D size={20} /><span>在三维视图中选择一个组件<br />或从左侧目录添加组件</span></div>}</section>
         <section className="catalog-section"><button className="catalog-heading" onClick={() => setCatalogOpen(!catalogOpen)}><span><span className="section-number">03</span>家具与设备库</span><ChevronDown size={16} className={catalogOpen ? '' : 'collapsed'} /></button>{catalogOpen && <><label className="model-import-button"><Upload size={14} />导入真实 3D 商品模型（GLB）<input type="file" accept=".glb,model/gltf-binary" onChange={e => { uploadModel(e.target.files?.[0]); e.currentTarget.value = '' }} /></label><div className="catalog-help">可导入你取得授权的商品模型；内置基础组件仅用于尺寸占位。</div><div className="catalog-list">{assets.map(a => <button className="catalog-card" key={a.id} onClick={() => addImported(a)}><span className="catalog-icon"><Box size={17} /></span><span className="catalog-copy"><b>{a.name}</b><small>本地 GLB 模型 · 已导入</small></span><Plus size={16} className="catalog-plus" /></button>)}{catalog.map(c => { const Icon = c.icon; return <button className="catalog-card" key={c.kind} onClick={() => add(c.kind)}><span className="catalog-icon"><Icon size={17} /></span><span className="catalog-copy"><b>{c.name}</b><small>{c.detail} · 尺寸占位</small></span><Plus size={16} className="catalog-plus" /></button> })}</div></>}</section>
         <div className="inspector-status"><span className="status-led" />{notice}</div>
       </aside>
