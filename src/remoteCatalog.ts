@@ -9,6 +9,9 @@ export type RemoteCatalogEntry = {
   sourceUrl: string
   triangles: number
   fileSize: string
+  realWidthMm?: number
+  realDepthMm?: number
+  realHeightMm?: number
   notes: string
 }
 
@@ -28,6 +31,9 @@ export const remoteCatalog: readonly RemoteCatalogEntry[] = [
     sourceUrl: 'https://www.innerscene.com/tools/library/3d-parts/camp-kitchen-station-camping-work-station-4dd50007',
     triangles: 15000,
     fileSize: '1.2 MB',
+    realWidthMm: 1530,
+    realDepthMm: 573,
+    realHeightMm: 977,
     notes: 'CC0 公共领域许可，可使用、修改和再分发。来源页面标注实物比例尺寸 1530×573×977 mm（宽×深×高），约15k三角面，PBR材质嵌入GLB。尺寸来自模型页面，不代表某品牌商品规格。下载接口及跨域访问仍需在软件中实测。'
   }
 ]
