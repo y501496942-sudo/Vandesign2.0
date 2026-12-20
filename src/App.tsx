@@ -60,10 +60,10 @@ function validateLayout(project: Project): LayoutIssue[] {
   }
   return issues
 }
-function ModuleMesh({ item, active, onSelect }: { item: ModuleItem; active: boolean; onSelect: () => void }) {
+function ModuleMesh({ item, active, onSelect, onDragStart, onDragMove, onDragEnd }: { item: ModuleItem; active: boolean; onSelect: () => void; onDragStart: (id: string, x: number, z: number) => void; onDragMove: (id: string, x: number, z: number) => void; onDragEnd: (id: string) => void }) {
   const entry = catalog.find(c => c.kind === item.kind)!
   const material = active ? '#d5a66d' : entry.color
-  return <group position={[item.x, 0, item.z]} rotation={[0, item.rotation, 0]} onClick={e => { e.stopPropagation(); onSelect() }}>
+  return <group position={[item.x, 0, item.z]} rotation={[0, item.rotation, 0]} onPointerDown={e => { e.stopPropagation(); onSelect(); onDragStart(item.id, e.point.x, e.point.z); e.target.setPointerCapture(e.pointerId) }} onPointerMove={e => { onDragMove(item.id, e.point.x, e.point.z) }} onPointerUp={e => { onDragEnd(item.id); e.target.releasePointerCapture(e.pointerId) }} onPointerCancel={() => onDragEnd(item.id)} onClick={e => { e.stopPropagation(); onSelect() }}>
     <mesh position={[0, item.h / 2, 0]} castShadow receiveShadow>
       <boxGeometry args={[item.w, item.h, item.d]} />
       <meshStandardMaterial color={material} roughness={.72} />
@@ -79,7 +79,7 @@ function ModuleMesh({ item, active, onSelect }: { item: ModuleItem; active: bool
     {active && <mesh position={[0, .012, 0]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[Math.max(item.w, item.d) * .57, Math.max(item.w, item.d) * .61, 48]} /><meshBasicMaterial color="#c88d4d" /></mesh>}
   </group>
 }
-function Vehicle({ project, modules, selected, onSelect, assets }: { project: Project; modules: ModuleItem[]; selected: string | null; onSelect: (id: string) => void; assets: StoredAsset[] }) {
+function Vehicle({ project, modules, selected, onSelect, assets, onDragStart, onDragMove, onDragEnd }: { project: Project; modules: ModuleItem[]; selected: string | null; onSelect: (id: string) => void; assets: StoredAsset[]; onDragStart: (id: string, x: number, z: number) => void; onDragMove: (id: string, x: number, z: number) => void; onDragEnd: (id: string) => void }) {
   const L = project.length, W = project.width, H = project.height, T = project.wall
   const WB = Math.min(L - .4, Math.max(.5, project.wheelbase ?? L * .56))
   const doorX = Math.max(-L / 2 + .5, Math.min(L / 2 - .5, project.sideDoorX ?? L * .12))
@@ -129,7 +129,7 @@ function Vehicle({ project, modules, selected, onSelect, assets }: { project: Pr
       <mesh><cylinderGeometry args={[.34, .34, .16, 32]} /><meshStandardMaterial color="#343a3b" roughness={.95} /></mesh>
       <mesh><cylinderGeometry args={[.17, .17, .17, 24]} /><meshStandardMaterial color="#a7aaa5" metalness={.65} roughness={.35} /></mesh>
     </group>))}
-    {modules.map(m => m.kind === 'imported' ? (() => { const asset = assets.find(a => a.id === m.assetId); return asset ? <ImportedModel key={m.id} bytes={asset.bytes} x={m.x} z={m.z} w={m.w} d={m.d} h={m.h} rotation={m.rotation} active={selected === m.id} onSelect={() => onSelect(m.id)} /> : null })() : <ModuleMesh key={m.id} item={m} active={selected === m.id} onSelect={() => onSelect(m.id)} />)}
+    {modules.map(m => m.kind === 'imported' ? (() => { const asset = assets.find(a => a.id === m.assetId); return asset ? <ImportedModel key={m.id} bytes={asset.bytes} x={m.x} z={m.z} w={m.w} d={m.d} h={m.h} rotation={m.rotation} active={selected === m.id} onSelect={() => onSelect(m.id)} onDragStart={onDragStart} onDragMove={onDragMove} onDragEnd={onDragEnd} /> : null })() : <ModuleMesh key={m.id} item={m} active={selected === m.id} onSelect={() => onSelect(m.id)} onDragStart={onDragStart} onDragMove={onDragMove} onDragEnd={onDragEnd} />)}
     <Grid position={[0, -.125, 0]} args={[16, 16]} cellSize={.5} cellThickness={.5} cellColor="#c9c4b9" sectionSize={2} sectionThickness={1} sectionColor="#a9a194" fadeDistance={18} infiniteGrid />
   </>
 }
@@ -144,6 +144,10 @@ function App() {
   const [notice, setNotice] = useState('本地项目空间已就绪')
   const planShellRef = useRef<HTMLDivElement | null>(null)
   const draggingPlanItem = useRef<{ id: string; offsetX: number; offsetZ: number } | null>(null)
+  const dragging3DItem = useRef<{ id: string; offsetX: number; offsetZ: number } | null>(null)
+  const start3DDrag = (id: string, px: number, pz: number) => { const item = project.modules.find(m => m.id === id); if (!item) return; dragging3DItem.current = { id, offsetX: item.x - px, offsetZ: item.z - pz } }
+  const move3DDrag = (id: string, px: number, pz: number) => { const drag = dragging3DItem.current; if (!drag || drag.id !== id) return; setProject(p => ({ ...p, modules: p.modules.map(m => m.id === id ? { ...m, x: px + drag.offsetX, z: pz + drag.offsetZ } : m) })) }
+  const end3DDrag = (id: string) => { if (dragging3DItem.current?.id === id) dragging3DItem.current = null }
   const active = project.modules.find(m => m.id === selected) || null
   const layoutIssues = useMemo(() => validateLayout(project), [project])
   const update = (patch: Partial<Project>) => setProject(p => ({ ...p, ...patch }))
@@ -198,9 +202,9 @@ function App() {
           <div className="canvas-wrap">
             {view === '3d' ? <Canvas shadows camera={{ position: [7.8, 6.3, 7.8], fov: 42 }} onPointerMissed={() => setSelected(null)}>
               <color attach="background" args={['#eeece6']} />
-              <Vehicle project={project} modules={project.modules} selected={selected} onSelect={setSelected} assets={assets} />
+              <Vehicle project={project} modules={project.modules} selected={selected} onSelect={setSelected} assets={assets} onDragStart={start3DDrag} onDragMove={move3DDrag} onDragEnd={end3DDrag} />
               <OrbitControls makeDefault target={[0, .7, 0]} minDistance={3} maxDistance={18} maxPolarAngle={Math.PI * .49} />
-            </Canvas> : <div className="plan-view"><div className="plan-caption">TOP VIEW · {mm(project.length)} × {mm(project.width)} MM</div><div ref={planShellRef} className="plan-shell" style={{ aspectRatio: project.length / project.width }}><div className="plan-floor" />{planItems.map(m => <button key={m.id} className={'plan-module ' + (selected === m.id ? 'on' : '')} style={{ left: ((m.x + project.length / 2 - m.w / 2) / project.length * 100) + '%', top: ((m.z + project.width / 2 - m.d / 2) / project.width * 100) + '%', width: (m.w / project.length * 100) + '%', height: (m.d / project.width * 100) + '%', transform: `rotate(${m.rotation}rad)` }} onPointerDown={e => { e.preventDefault(); e.stopPropagation(); const rect = planShellRef.current?.getBoundingClientRect(); if (!rect) return; const pointerX = ((e.clientX - rect.left) / rect.width - .5) * project.length; const pointerZ = ((e.clientY - rect.top) / rect.height - .5) * project.width; draggingPlanItem.current = { id: m.id, offsetX: m.x - pointerX, offsetZ: m.z - pointerZ }; setSelected(m.id); e.currentTarget.setPointerCapture(e.pointerId) }} onPointerMove={e => { if (draggingPlanItem.current?.id !== m.id || !planShellRef.current) return; const rect = planShellRef.current.getBoundingClientRect(); const x = ((e.clientX - rect.left) / rect.width - .5) * project.length + draggingPlanItem.current.offsetX; const z = ((e.clientY - rect.top) / rect.height - .5) * project.width + draggingPlanItem.current.offsetZ; setProject(p => ({ ...p, modules: p.modules.map(item => item.id === m.id ? { ...item, x, z } : item) })) }} onPointerUp={() => { if (draggingPlanItem.current?.id === m.id) draggingPlanItem.current = null }} onPointerCancel={() => { if (draggingPlanItem.current === m.id) draggingPlanItem.current = null }}>{m.name}</button>)}</div><p>按住家具可直接拖动位置；点击选中后也可在右侧输入精确坐标。</p></div>}
+            </Canvas> : <div className="plan-view"><div className="plan-caption">TOP VIEW · {mm(project.length)} × {mm(project.width)} MM</div><div ref={planShellRef} className="plan-shell" style={{ aspectRatio: project.length / project.width }}><div className="plan-floor" />{planItems.map(m => <button key={m.id} className={'plan-module ' + (selected === m.id ? 'on' : '')} style={{ left: ((m.x + project.length / 2 - m.w / 2) / project.length * 100) + '%', top: ((m.z + project.width / 2 - m.d / 2) / project.width * 100) + '%', width: (m.w / project.length * 100) + '%', height: (m.d / project.width * 100) + '%', transform: `rotate(${m.rotation}rad)` }} onPointerDown={e => { e.preventDefault(); e.stopPropagation(); const rect = planShellRef.current?.getBoundingClientRect(); if (!rect) return; const pointerX = ((e.clientX - rect.left) / rect.width - .5) * project.length; const pointerZ = ((e.clientY - rect.top) / rect.height - .5) * project.width; draggingPlanItem.current = { id: m.id, offsetX: m.x - pointerX, offsetZ: m.z - pointerZ }; setSelected(m.id); e.currentTarget.setPointerCapture(e.pointerId) }} onPointerMove={e => { if (draggingPlanItem.current?.id !== m.id || !planShellRef.current) return; const rect = planShellRef.current.getBoundingClientRect(); const x = ((e.clientX - rect.left) / rect.width - .5) * project.length + draggingPlanItem.current.offsetX; const z = ((e.clientY - rect.top) / rect.height - .5) * project.width + draggingPlanItem.current.offsetZ; setProject(p => ({ ...p, modules: p.modules.map(item => item.id === m.id ? { ...item, x, z } : item) })) }} onPointerUp={() => { if (draggingPlanItem.current?.id === m.id) draggingPlanItem.current = null }} onPointerCancel={() => { if (draggingPlanItem.current?.id === m.id) draggingPlanItem.current = null }}>{m.name}</button>)}</div><p>按住家具可直接拖动位置；点击选中后也可在右侧输入精确坐标。</p></div>}
             <div className="stage-caption"><span className="view-dot" />{view === '3d' ? '透视预览' : '正交平面'} <span className="caption-sep">/</span> {mm(project.length)} × {mm(project.width)} mm</div>
           </div>
           <div className="stage-footer"><span><Eye size={14} /> {view === '3d' ? '拖动旋转 · 滚轮缩放 · 点击选择组件' : '俯视布局 · 点击组件进行编辑'}</span><span>{project.modules.length} 个设计组件</span></div>
