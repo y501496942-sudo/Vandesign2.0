@@ -12,6 +12,7 @@ type Props = {
   h: number
   elevation: number
   rotation: number
+  modelRotation?: [number, number, number]
   active: boolean
   onSelect: () => void
   onDragStart: (id: string, x: number, z: number) => void
@@ -20,7 +21,7 @@ type Props = {
 }
 
 export default function ImportedModel({
-  id, bytes, x, z, w, d, h, elevation, rotation, active,
+  id, bytes, x, z, w, d, h, elevation, rotation, modelRotation = [0, 0, 0], active,
   onSelect, onDragStart, onDragMove, onDragEnd
 }: Props) {
   const [model, setModel] = useState<THREE.Group | null>(null)
@@ -31,6 +32,7 @@ export default function ImportedModel({
       if (!alive) return
 
       const clone = gltf.scene.clone(true)
+      clone.rotation.set(modelRotation[0], modelRotation[1], modelRotation[2])
       clone.updateMatrixWorld(true)
       const bounds = new THREE.Box3().setFromObject(clone)
       const size = new THREE.Vector3()
@@ -66,7 +68,7 @@ export default function ImportedModel({
     return () => {
       alive = false
     }
-  }, [bytes, w, d, h])
+  }, [bytes, w, d, h, modelRotation[0], modelRotation[1], modelRotation[2]])
 
   return (
     <group
