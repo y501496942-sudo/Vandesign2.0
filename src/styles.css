@@ -21,3 +21,5 @@
 .toggle-field{display:flex;align-items:center;gap:8px;font-size:10px;color:#74766d;margin:2px 0 9px}.toggle-field input{accent-color:#657b68;width:14px;height:14px}
 
 .layout-check{margin:10px 0 0;padding:11px 13px;border-radius:9px;font-size:11px;display:flex;flex-direction:column;gap:6px}.layout-check.is-clear{background:#edf2ec;color:#536b56}.layout-check.has-issues{background:#f8eee7;color:#8a573d}.layout-check-title{font-weight:700}.layout-check button{border:0;background:transparent;text-align:left;padding:3px 0;color:inherit;font:inherit;cursor:pointer}.layout-check small{font-size:9px;opacity:.78;line-height:1.5}
+
+.plan-module{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;transform-origin:center center}.plan-module:active{cursor:grabbing}
