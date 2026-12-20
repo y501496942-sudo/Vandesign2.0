@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import * as THREE from 'three'
-type Props = { id: string; bytes: ArrayBuffer; x: number; z: number; w: number; d: number; h: number; rotation: number; active: boolean; onSelect: () => void }
-export default function ImportedModel({ id, bytes, x, z, w, d, h, rotation, active, onSelect }: Props) {
+type Props = { id: string; bytes: ArrayBuffer; x: number; z: number; w: number; d: number; h: number; rotation: number; active: boolean; onSelect: () => void; onDragStart: (id: string, x: number, z: number) => void; onDragMove: (id: string, x: number, z: number) => void; onDragEnd: (id: string) => void }
+export default function ImportedModel({ id, bytes, x, z, w, d, h, rotation, active, onSelect, onDragStart, onDragMove, onDragEnd }: Props) {
   const [model, setModel] = useState<THREE.Group | null>(null)
   useEffect(() => {
     let alive = true
@@ -23,7 +23,7 @@ export default function ImportedModel({ id, bytes, x, z, w, d, h, rotation, acti
     }, () => { if (alive) setModel(null) })
     return () => { alive = false }
   }, [bytes, w, d, h])
-  return <group position={[x, 0, z]} rotation={[0, rotation, 0]} onClick={e => { e.stopPropagation(); onSelect() }}>
+  return <group position={[x, 0, z]} rotation={[0, rotation, 0]} onPointerDown={e => { e.stopPropagation(); onSelect(); onDragStart(id, e.point.x, e.point.z); e.target.setPointerCapture(e.pointerId) }} onPointerMove={e => onDragMove(id, e.point.x, e.point.z)} onPointerUp={e => { onDragEnd(id); e.target.releasePointerCapture(e.pointerId) }} onPointerCancel={() => onDragEnd(id)} onClick={e => { e.stopPropagation(); onSelect() }}>
     {model && <primitive object={model} />}
     {active && <mesh position={[0, .012, 0]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[Math.max(w, d) * .57, Math.max(w, d) * .61, 48]} /><meshBasicMaterial color="#c88d4d" /></mesh>}
   </group>
