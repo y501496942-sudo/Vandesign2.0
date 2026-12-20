@@ -108,3 +108,5 @@
 .texture-library-list{display:grid;gap:5px;margin-top:9px}
 .texture-library-item{display:flex;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:5px;background:#efeee8;color:#62645b;font-size:9px}
 .texture-library-item small,.texture-library-list>small{color:#99998f;font-size:8px}
+
+.catalog-filter{display:grid;grid-template-columns:1fr;gap:6px;margin:9px 0}.catalog-filter input,.catalog-filter select,.asset-metadata select{width:100%;min-width:0;border:1px solid #e5e4dc;border-radius:5px;background:#fff;padding:8px 9px;color:#55564f;font-size:10px;outline:none}.catalog-filter input:focus,.catalog-filter select:focus,.asset-metadata select:focus{border-color:#b89a75}.asset-metadata select{font:10px inherit}
