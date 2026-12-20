@@ -291,6 +291,7 @@ function App() {
     try { const saved = localStorage.getItem('vandesign2.project'); return saved ? JSON.parse(saved) as Project : initial } catch { return initial }
   })
   const [selected, setSelected] = useState<string | null>(null)
+  const [helpOpen, setHelpOpen] = useState(false)
   const [targetGap, setTargetGap] = useState('100')
   const [walkwayThreshold, setWalkwayThreshold] = useState('600')
   const [assets, setAssets] = useState<StoredAsset[]>([])
@@ -482,7 +483,7 @@ function App() {
         <div className="rail-label">WORKSPACE</div>
         <button className="rail-item active"><LayoutDashboard size={18} /><span>设计工作台</span></button>
         <button className="rail-item" onClick={() => setView('plan')}><Grid2X2 size={18} /><span>平面布局</span></button>
-        <div className="rail-bottom"><button className="rail-item"><Settings2 size={18} /><span>项目设置</span></button><button className="rail-item"><CircleHelp size={18} /><span>使用帮助</span></button></div>
+        <div className="rail-bottom"><button className="rail-item" onClick={() => document.querySelector('.property-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><Settings2 size={18} /><span>项目设置</span></button><button className="rail-item" onClick={() => setHelpOpen(true)}><CircleHelp size={18} /><span>使用帮助</span></button></div>
       </aside>
       <main className="main-area">
         <div className="page-heading"><div><div className="eyebrow">DESIGN PROJECT / 001</div><h1>空间设计 <span>工作台</span></h1><p>从车辆尺寸开始，构建属于你的移动生活空间。</p></div><div className="heading-meta"><span className="status-tag"><span />本地项目</span><span className="autosave">自动保存在当前设备</span></div></div>
@@ -547,6 +548,21 @@ function App() {
       </aside>
     </div>
     <footer className="app-footer"><span>VANDESIGN 2.0 <i>·</i> EARLY ACCESS</span><span>设计数据保存在你的设备中</span><span>BUILD 0.1.0</span></footer>
+    {helpOpen && <div className="help-overlay" role="presentation" onClick={() => setHelpOpen(false)}>
+      <section className="help-dialog" role="dialog" aria-modal="true" aria-labelledby="help-title" onClick={e => e.stopPropagation()}>
+        <header className="help-dialog-head"><div><div className="eyebrow">VANDESIGN 2.0 · QUICK GUIDE</div><h2 id="help-title">设计工作台使用说明</h2></div><button className="small-icon" aria-label="关闭帮助" onClick={() => setHelpOpen(false)}><X size={20} /></button></header>
+        <div className="help-dialog-body">
+          <section><h3>01 · 车辆与尺寸</h3><p>先选择厢式货车、箱式货车、巴士或拖挂式房车模板，再把车厢长、宽、高、墙厚改成实际测量值。模板是通用起步尺寸，不代表任何品牌的原厂数据。</p></section>
+          <section><h3>02 · 2D / 3D 编辑</h3><p>三维视图可拖动旋转视角、滚轮缩放，点击家具选中并拖动位置；平面布局可直接拖动家具。尺寸输入单位为毫米，网格吸附和靠墙/边缘吸附可在视图工具栏开关。</p></section>
+          <section><h3>03 · 家具与真实模型</h3><p>内置家具仅为尺寸占位，不是实物商品模型。可导入有权使用的 GLB 商品模型，并填写品牌、型号、实测尺寸、来源和许可。房车专用设备应优先，便携露营设备不会被标成固定式车内家具。</p></section>
+          <section><h3>04 · 材质与备份</h3><p>地板、墙面、顶面可分别设置颜色、内置示意纹理或导入自己的贴图。项目会自动保存在当前浏览器；建议定期点击“导出”，JSON 备份包含项目布局和本机模型资源。更换设备或浏览器时请用“导入”恢复。</p></section>
+          <section><h3>05 · 检查与图纸</h3><p>越界、家具重叠、门扇和窗户提示属于当前几何模型下的辅助估算。可导出 SVG 平面布局图并在矢量软件中继续编辑；它是概念布局图，不是包含结构节点、公差和连接件的正式施工图。</p></section>
+          <div className="help-callout">重要：当前车辆模板与部分空间检查为通用参考。正式施工前，请以实际车辆测量、厂家资料和专业施工图复核。</div>
+        </div>
+        <div className="help-dialog-actions"><button onClick={() => setHelpOpen(false)}>我知道了</button></div>
+      </section>
+    </div>}
+    
   </div>
 }
 export default App
