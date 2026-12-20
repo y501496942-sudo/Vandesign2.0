@@ -414,7 +414,7 @@ function App() {
     reader.readAsText(file)
   }
   const planItems = useMemo(() => project.modules, [project.modules])
-  const addImported = (asset: StoredAsset) => { const category = asset.metadata?.category; const defaults: Record<string, [number,number,number]> = { bed: [1.9,1.35,.48], sofa: [1.45,.72,.82], cabinet: [1,.38,.75], kitchen: [1.2,.6,.9], table: [.9,.6,.72], fridge: [.55,.55,1.05], sink: [.55,.45,.2], cooktop: [.6,.35,.08], hood: [.6,.35,.3], microwave: [.5,.4,.3], bath: [.9,.9,1.85] }; const [w,d,h] = defaults[category || ''] || [1,.55,.8]; const item: ModuleItem = { id: uid(), kind: 'imported', assetId: asset.id, name: asset.name, x: 0, z: 0, w, d, h, elevation: 0, rotation: 0 }; update({ modules: [...project.modules, item] }); setSelected(item.id); setNotice(asset.name + ' 已加入方案；初始尺寸为布局参考值，请按实物规格调整') }
+  const addImported = (asset: StoredAsset) => { const category = asset.metadata?.category; const defaults: Record<string, [number,number,number]> = { bed: [1.9,1.35,.48], sofa: [1.45,.72,.82], cabinet: [1,.38,.75], kitchen: [1.2,.6,.9], table: [.9,.6,.72], fridge: [.55,.55,1.05], sink: [.55,.45,.2], cooktop: [.6,.35,.08], hood: [.6,.35,.3], microwave: [.5,.4,.3], bath: [.9,.9,1.85] }; const fallback = defaults[category || ''] || [1,.55,.8]; const w = asset.metadata?.realWidthMm ? asset.metadata.realWidthMm / 1000 : fallback[0]; const d = asset.metadata?.realDepthMm ? asset.metadata.realDepthMm / 1000 : fallback[1]; const h = asset.metadata?.realHeightMm ? asset.metadata.realHeightMm / 1000 : fallback[2]; const item: ModuleItem = { id: uid(), kind: 'imported', assetId: asset.id, name: asset.name, x: 0, z: 0, w, d, h, elevation: 0, rotation: 0 }; update({ modules: [...project.modules, item] }); setSelected(item.id); setNotice(asset.metadata?.realWidthMm ? asset.name + ' 已按来源标注的实物尺寸加入方案' : asset.name + ' 已加入方案；初始尺寸为布局参考值，请按实物规格调整') }
   const uploadModel = async (file?: File) => { if (!file) return; if (!file.name.toLowerCase().endsWith('.glb')) { setNotice('目前只支持单文件 GLB 模型'); return } try { const asset: StoredAsset = { id: uid(), name: file.name.replace(/\.glb$/i, ''), bytes: await file.arrayBuffer(), createdAt: Date.now(), assetType: 'model', mimeType: 'model/gltf-binary' }; await putAsset(asset); setAssets(await listAssets()); addImported(asset); setNotice('模型已导入本地家具库') } catch { setNotice('模型导入失败，请确认文件是有效的 GLB') } }
   const [remoteImporting, setRemoteImporting] = useState<string | null>(null)
   const downloadRemoteAsset = async (entry: typeof remoteCatalog[number]) => {
@@ -429,7 +429,7 @@ function App() {
       if (magic[0] !== 0x67 || magic[1] !== 0x6c || magic[2] !== 0x54 || magic[3] !== 0x46) throw new Error('not glb')
       const asset: StoredAsset = {
         id: uid(), name: entry.name, bytes, createdAt: Date.now(), assetType: 'model', mimeType: 'model/gltf-binary',
-        metadata: { category: entry.category, productUrl: entry.sourceUrl, licenseSource: 'CC0 1.0 Universal；来源页面明确标注可免费使用及再分发', notes: entry.notes }
+        metadata: { category: entry.category, productUrl: entry.sourceUrl, licenseSource: 'CC0 1.0 Universal；来源页面明确标注可免费使用及再分发', realWidthMm: entry.realWidthMm, realDepthMm: entry.realDepthMm, realHeightMm: entry.realHeightMm, notes: entry.notes }
       }
       await putAsset(asset)
       const next = await listAssets()
