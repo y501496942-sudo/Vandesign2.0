@@ -48,7 +48,7 @@ export default function FurnitureLibrary({assets,onAddAsset,onUpload,onClose}:Pr
             {filteredProducts.map(p=><article className="fl-card" key={p.id}>
               <div className="fl-card-visual"><div className="fl-visual-icon"><Box size={34}/></div><span className="fl-type">房车专用</span></div>
               <div className="fl-card-content"><div className="fl-card-category">{labelFor(p.category)}</div><h3>{p.name}</h3><p>{p.description}</p>
-                <div className="fl-dimensions"><span>长 <b>{p.widthMm??'—'}</b></span><span>宽 <b>{p.depthMm??'—'}</b></span><span>高 <b>{p.heightMm??'—'}</b></span></div>
+                <div className="fl-dimensions"><span>{p.dimensionLabels?.[0]??'长'} <b>{p.widthMm??'—'}</b></span><span>{p.dimensionLabels?.[1]??'宽'} <b>{p.depthMm??'—'}</b></span><span>{p.dimensionLabels?.[2]??'高'} <b>{p.heightMm??'—'}</b></span></div>
                 <div className="fl-status"><span className={`fl-status-dot ${p.modelStatus==="product-data"?"ready":p.modelStatus==="step-source"?"cad":"paid"}`}/>{p.availabilityLabel}</div>
                 <div className="fl-card-actions"><a href={p.sourceUrl} target="_blank" rel="noreferrer">{p.modelStatus==="product-data"?"查看官方产品":p.modelStatus==="step-source"?"查看厂商CAD":"查看模型资源"} <ExternalLink size={13}/></a><button disabled title="目前没有已授权且已转换为GLB的模型文件">{p.modelStatus==="product-data"?"暂无3D模型":p.modelStatus==="step-source"?"授权待确认":"模型待购买"}</button></div>
               </div>
