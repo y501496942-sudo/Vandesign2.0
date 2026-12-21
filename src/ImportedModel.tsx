@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import * as THREE from 'three'
 
@@ -18,27 +18,37 @@ type Props = {
   onDragStart: (id: string, x: number, z: number) => void
   onDragMove: (id: string, x: number, z: number) => void
   onDragEnd: (id: string) => void
+  onLoadError?: (message: string) => void
 }
 
 export default function ImportedModel({
   id, bytes, x, z, w, d, h, elevation, rotation, modelRotation = [0, 0, 0], active,
-  onSelect, onDragStart, onDragMove, onDragEnd
+  onSelect, onDragStart, onDragMove, onDragEnd, onLoadError
 }: Props) {
   const [model, setModel] = useState<THREE.Group | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const errorHandler = useRef(onLoadError)
+  errorHandler.current = onLoadError
 
   useEffect(() => {
     let alive = true
+    setModel(null)
+    setLoadError(null)
     new GLTFLoader().parse(bytes.slice(0), '', gltf => {
       if (!alive) return
 
       const clone = gltf.scene.clone(true)
       clone.rotation.set(modelRotation[0], modelRotation[1], modelRotation[2])
       clone.updateMatrixWorld(true)
+      clone.updateMatrixWorld(true)
       const bounds = new THREE.Box3().setFromObject(clone)
       const size = new THREE.Vector3()
       const center = new THREE.Vector3()
       bounds.getSize(size)
       bounds.getCenter(center)
+      if (bounds.isEmpty() || ![size.x, size.y, size.z].every(Number.isFinite) || Math.max(size.x, size.y, size.z) < 0.00001) {
+        throw new Error('模型没有可显示的有效几何体')
+      }
 
       const safe = (value: number) => Math.max(value, 0.0001)
       // Keep the source model's proportions. Independent X/Y/Z scaling can
@@ -61,8 +71,11 @@ export default function ImportedModel({
       const wrapper = new THREE.Group()
       wrapper.add(clone)
       if (alive) setModel(wrapper)
-    }, () => {
-      if (alive) setModel(null)
+    }, error => {
+      if (!alive) return
+      const message = error instanceof Error ? error.message : 'GLB 解析失败，请检查模型文件'
+      setLoadError(message)
+      errorHandler.current?.(message)
     })
 
     return () => {
@@ -95,7 +108,18 @@ export default function ImportedModel({
         onSelect()
       }}
     >
-      {model && <primitive object={model} />}
+      {model ? <primitive object={model} /> : (
+        <group>
+          <mesh position={[0, 0, 0]}>
+            <boxGeometry args={[w, h, d]} />
+            <meshStandardMaterial color={loadError ? '#d97757' : '#9ca3af'} transparent opacity={loadError ? 0.72 : 0.28} wireframe />
+          </mesh>
+          {loadError && <mesh position={[0, h / 2 + 0.025, 0]}>
+            <boxGeometry args={[Math.min(w, 0.18), 0.035, Math.min(d, 0.18)]} />
+            <meshBasicMaterial color="#d97757" />
+          </mesh>}
+        </group>
+      )}
       {active && (
         <mesh position={[0, -h / 2 + .012, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[Math.max(w, d) * .57, Math.max(w, d) * .61, 48]} />
