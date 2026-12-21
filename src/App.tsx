@@ -573,7 +573,7 @@ function App() {
       </aside>
     </div>
     <footer className="app-footer"><span>VANDESIGN 2.0 <i>·</i> EARLY ACCESS</span><span>设计数据保存在你的设备中</span><span>BUILD 0.1.0</span></footer>
-    {furnitureLibraryOpen && <FurnitureLibrary assets={assets} onAddAsset={addImported} onUpload={uploadModel} onClose={() => setFurnitureLibraryOpen(false)} />}
+    {furnitureLibraryOpen && <FurnitureLibrary assets={assets} onAddAsset={addImported} onUpload={uploadModel} onClose={() => setFurnitureLibraryOpen(false)} remoteCatalog={remoteCatalog} onDownloadRemote={downloadRemoteAsset} remoteImporting={remoteImporting} />}
     {helpOpen && <div className="help-overlay" role="presentation" onClick={() => setHelpOpen(false)}>
       <section className="help-dialog" role="dialog" aria-modal="true" aria-labelledby="help-title" onClick={e => e.stopPropagation()}>
         <header className="help-dialog-head"><div><div className="eyebrow">VANDESIGN 2.0 · QUICK GUIDE</div><h2 id="help-title">设计工作台使用说明</h2></div><button className="small-icon" aria-label="关闭帮助" onClick={() => setHelpOpen(false)}><X size={20} /></button></header>
