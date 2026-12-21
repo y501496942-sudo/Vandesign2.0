@@ -149,3 +149,5 @@
 
 
 .open-full-library{width:100%;display:flex;align-items:center;gap:8px;margin:0 0 12px;padding:12px;border:1px solid #cfcfc3;border-radius:7px;background:#3c5042;color:#fff;font-size:10px;text-align:left;cursor:pointer}.open-full-library span{margin-left:auto;color:#d0d8cf;font-size:8px}
+
+.fl-status-dot.cad{background:#7894a5}
