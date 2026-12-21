@@ -48,9 +48,9 @@ export default function FurnitureLibrary({assets,onAddAsset,onUpload,onClose}:Pr
             {filteredProducts.map(p=><article className="fl-card" key={p.id}>
               <div className="fl-card-visual"><div className="fl-visual-icon"><Box size={34}/></div><span className="fl-type">房车专用</span></div>
               <div className="fl-card-content"><div className="fl-card-category">{labelFor(p.category)}</div><h3>{p.name}</h3><p>{p.description}</p>
-                <div className="fl-dimensions"><span>长 <b>{p.widthMm}</b></span><span>宽 <b>{p.depthMm}</b></span><span>高 <b>{p.heightMm}</b></span></div>
-                <div className="fl-status"><span className="fl-status-dot paid"/>付费 3D 模型包 · 尚未购买</div>
-                <div className="fl-card-actions"><a href={p.sourceUrl} target="_blank" rel="noreferrer">查看模型资源 <ExternalLink size={13}/></a><button disabled title="购买并下载模型后，可导入并放入设计空间">模型待授权</button></div>
+                <div className="fl-dimensions"><span>长 <b>{p.widthMm??'—'}</b></span><span>宽 <b>{p.depthMm??'—'}</b></span><span>高 <b>{p.heightMm??'—'}</b></span></div>
+                <div className="fl-status"><span className={`fl-status-dot ${p.modelStatus==="product-data"?"ready":p.modelStatus==="step-source"?"cad":"paid"}`}/>{p.availabilityLabel}</div>
+                <div className="fl-card-actions"><a href={p.sourceUrl} target="_blank" rel="noreferrer">{p.modelStatus==="product-data"?"查看官方产品":p.modelStatus==="step-source"?"查看厂商CAD":"查看模型资源"} <ExternalLink size={13}/></a><button disabled title="目前没有已授权且已转换为GLB的模型文件">{p.modelStatus==="product-data"?"暂无3D模型":p.modelStatus==="step-source"?"授权待确认":"模型待购买"}</button></div>
               </div>
             </article>)}
             {filteredLocal.map(a=><article className="fl-card" key={a.id}>
@@ -62,7 +62,7 @@ export default function FurnitureLibrary({assets,onAddAsset,onUpload,onClose}:Pr
               </div>
             </article>)}
           </div>
-          <div className="fl-footnote">说明：目录中的 21 项房车内饰模型来自同一个付费资源包，当前仅登记真实品类与页面公开尺寸，尚未购买或下载模型，因此不会伪装成已入库、可直接拖入的 3D 模型。导入并核对授权的 GLB 会显示在“我的本地模型”中。</div>
+          <div className="fl-footnote">说明：目录同时收录付费3D模型包、厂商STEP/CAD资源和真实商品尺寸资料。只有已授权并实际导入的GLB才可加入设计；STEP/CAD目前仅提供厂商来源入口，未核实再分发许可前不会复制到本站。商品尺寸来自官方产品资料，不能误认为3D模型。</div>
         </main>
       </div>
     </section>
