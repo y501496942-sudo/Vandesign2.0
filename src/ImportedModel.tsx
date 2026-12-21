@@ -47,7 +47,10 @@ export default function ImportedModel({
       bounds.getSize(size)
       bounds.getCenter(center)
       if (bounds.isEmpty() || ![size.x, size.y, size.z].every(Number.isFinite) || Math.max(size.x, size.y, size.z) < 0.00001) {
-        throw new Error('模型没有可显示的有效几何体')
+        const message = '模型没有可显示的有效几何体'
+        setLoadError(message)
+        errorHandler.current?.(message)
+        return
       }
 
       const safe = (value: number) => Math.max(value, 0.0001)
