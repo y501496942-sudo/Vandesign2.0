@@ -3,6 +3,7 @@ import { Canvas } from '@react-three/fiber'
 import { Grid, OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import ImportedModel from './ImportedModel'
+import RVAssetModel from './models/RVAssetModel'
 import { remoteCatalog } from './remoteCatalog'
 import FurnitureLibrary from './FurnitureLibrary'
 import { exportPlanSvg, exportElevationSvg } from './exportPlan'
@@ -157,20 +158,8 @@ function measureClearances(project: Project, item: ModuleItem) {
 }
 function ModuleMesh({ item, active, onSelect, onDragStart, onDragMove, onDragEnd }: { item: ModuleItem; active: boolean; onSelect: () => void; onDragStart: (id: string, x: number, z: number) => void; onDragMove: (id: string, x: number, z: number) => void; onDragEnd: (id: string) => void }) {
   const entry = catalog.find(c => c.kind === item.kind)!
-  const material = active ? '#d5a66d' : (item.color || entry.color)
   return <group position={[item.x, item.elevation ?? 0, item.z]} rotation={[0, item.rotation, 0]} onPointerDown={e => { e.stopPropagation(); onSelect(); onDragStart(item.id, e.point.x, e.point.z); (e.nativeEvent.target instanceof HTMLElement) && e.nativeEvent.target.setPointerCapture(e.pointerId) }} onPointerMove={e => { onDragMove(item.id, e.point.x, e.point.z) }} onPointerUp={e => { onDragEnd(item.id); (e.nativeEvent.target instanceof HTMLElement) && e.nativeEvent.target.releasePointerCapture(e.pointerId) }} onPointerCancel={() => onDragEnd(item.id)} onClick={e => { e.stopPropagation(); onSelect() }}>
-    <mesh position={[0, item.h / 2, 0]} castShadow receiveShadow>
-      <boxGeometry args={[item.w, item.h, item.d]} />
-      <meshStandardMaterial color={material} roughness={.72} />
-    </mesh>
-    {item.kind === 'bed' && <mesh position={[0, item.h + .065, 0]} castShadow><boxGeometry args={[item.w * .97, .13, item.d * .96]} /><meshStandardMaterial color="#eee8df" roughness={.9} /></mesh>}
-    {item.kind === 'sofa' && <>
-      <mesh position={[0, item.h * .78, -item.d * .42]}><boxGeometry args={[item.w, .48, .14]} /><meshStandardMaterial color="#667c73" /></mesh>
-      <mesh position={[-item.w * .44, item.h * .55, 0]}><boxGeometry args={[.13, .4, item.d]} /><meshStandardMaterial color="#667c73" /></mesh>
-      <mesh position={[item.w * .44, item.h * .55, 0]}><boxGeometry args={[.13, .4, item.d]} /><meshStandardMaterial color="#667c73" /></mesh>
-    </>}
-    {item.kind === 'kitchen' && <mesh position={[0, item.h + .025, 0]}><boxGeometry args={[item.w * 1.02, .05, item.d * 1.04]} /><meshStandardMaterial color="#e3ded3" roughness={.3} /></mesh>}
-    {item.kind === 'table' && <mesh position={[0, item.h / 2, 0]}><boxGeometry args={[.07, item.h, .07]} /><meshStandardMaterial color="#66513d" /></mesh>}
+    <RVAssetModel kind={item.kind as Exclude<ModuleKind, 'imported'>} width={item.w} depth={item.d} height={item.h} active={active} color={item.color || entry.color} />
     {active && <mesh position={[0, .012, 0]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[Math.max(item.w, item.d) * .57, Math.max(item.w, item.d) * .61, 48]} /><meshBasicMaterial color="#c88d4d" /></mesh>}
   </group>
 }
