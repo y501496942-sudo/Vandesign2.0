@@ -6,7 +6,7 @@ export type FurnitureProduct = {
   description: string;
 }
 const packUrl = 'https://capturedworlds.com/packs/rv-camper-interior/'
-const rows: Array<[string,string,number,number,number,string]> = [
+const rows: Array<[string,string,string,number,number,number,string]> = [
   ['dinette-booth','房车卡座餐椅','sofa',1610,1120,1060,'带储物空间的固定式餐区座椅'],
   ['galley-strip','房车一体式厨房柜','kitchen',2200,610,1950,'紧凑型厨房模块'],
   ['cab-over-bunk','驾驶室上方睡铺','bed',2300,1610,800,'额头床 / 头顶睡铺'],
