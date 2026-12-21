@@ -20,7 +20,12 @@ export default function FurnitureLibrary({assets,onAddAsset,onUpload,onClose,rem
     (tab==='all'||tab==='rv') &&
     [p.name,p.description,p.sourceName].some(v=>v.toLowerCase().includes(query.trim().toLowerCase()))
   ),[category,query,tab])
-  const filteredRemote=remoteCatalog.filter(p=>\n    (category==='all'||p.category===category) &&\n    (tab==='all'||tab==='rv') &&\n    [p.name,p.description].some(v=>v.toLowerCase().includes(query.trim().toLowerCase()))\n  )\n  const filteredLocal=localModels.filter(a=>
+  const filteredRemote=remoteCatalog.filter(p=>
+    (category==='all'||p.category===category) &&
+    (tab==='all'||tab==='rv') &&
+    [p.name,p.description].some(v=>v.toLowerCase().includes(query.trim().toLowerCase()))
+  )
+  const filteredLocal=localModels.filter(a=>
     (category==='all'||(a.metadata?.category||'other')===category) &&
     (tab==='all'||tab==='local') &&
     [a.name,a.metadata?.brand||'',a.metadata?.model||''].some(v=>v.toLowerCase().includes(query.trim().toLowerCase()))
