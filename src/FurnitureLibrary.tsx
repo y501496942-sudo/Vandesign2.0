@@ -33,7 +33,7 @@ export default function FurnitureLibrary({assets,onAddAsset,onUpload,onClose,rem
   return <div className="furniture-library-overlay">
     <section className="furniture-library" role="dialog" aria-modal="true" aria-label="房车家具库">
       <header className="fl-header">
-        <div><div className="fl-kicker">VANDESIGN 2.0 · ASSET LIBRARY</div><h2>房车家具与设备库</h2><p>真实房车家具资源目录 · 模型状态与授权信息透明标注</p></div>
+        <div><div className="fl-kicker">VANDESIGN 2.0 · ASSET LIBRARY</div><h2>房车家具与设备库</h2><p>{remoteCatalog.length} 个免费 CC0 GLB 模型 · 通用参考与房车专用资源分开标注</p></div>
         <button className="fl-close" onClick={onClose} aria-label="关闭家具库"><X size={21}/></button>
       </header>
       <div className="fl-toolbar">
